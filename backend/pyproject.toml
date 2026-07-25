@@ -48,6 +48,7 @@ select = ["E", "F", "I", "UP", "B"]
 "helpers/aerodynamics.py" = ["E501"]
 "helpers/materials.py" = ["E501"]
 "helpers/cost.py" = ["E501"]
+"helpers/wind.py" = ["E501"]
 # Migrations are generated-style; long column definitions are natural.
 "db/migrations/versions/*.py" = ["E501"]
 

@@ -4,15 +4,25 @@
 // drones, planes and rockets all frame nicely with the same camera.
 
 import { Grid, OrbitControls } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import * as THREE from "three";
 
-import type { Geometry, WeightBalance } from "../schemas/types";
+import type { Geometry, VehicleType, WeightBalance, WindEnvelope } from "../schemas/types";
 import { DroneMesh } from "./meshes/DroneMesh";
 import { PlaneMesh } from "./meshes/PlaneMesh";
 import { RocketMesh } from "./meshes/RocketMesh";
 import { CGMarker, OrientationAxes, ReferenceMarker } from "./overlays/CGMarker";
+import { ForceVectors } from "./overlays/ForceVectors";
+import { WindField } from "./overlays/WindField";
 
 const TARGET_WORLD_SIZE = 7;
+
+// Cap on how far the model leans/turns in wind, reached a little past marginal.
+const MAX_TILT = THREE.MathUtils.degToRad(30);
+const MAX_CRAB = THREE.MathUtils.degToRad(18);
+const MAX_BANK = THREE.MathUtils.degToRad(12);
+const MAX_WEATHERCOCK = THREE.MathUtils.degToRad(28);
 
 interface Fit {
   center: [number, number, number];
@@ -56,16 +66,114 @@ function VehicleMesh({ geometry }: { geometry: Geometry }) {
   }
 }
 
+// Resolved live-wind inputs for the 3D response, all in the design frame.
+interface WindSim {
+  type: VehicleType;
+  fromDir: THREE.Vector3; // horizontal unit vector toward the wind source
+  flowDir: THREE.Vector3; // horizontal unit vector the wind travels along
+  severity: number; // chosen speed / marginal limit
+  recRatio: number; // recommended / marginal limit
+}
+
+// Target attitude the vehicle settles into for a given wind. Magnitude scales
+// with severity (reaching the cap just past marginal); direction is
+// vehicle-appropriate: drones lean into the wind, planes crab + bank, rockets
+// weathercock toward the crosswind.
+function responseQuaternion(sim: WindSim): THREE.Quaternion {
+  const q = new THREE.Quaternion();
+  const gain = Math.min(1, sim.severity / 1.15);
+  if (gain <= 0) return q;
+  const theta = Math.atan2(sim.fromDir.y, sim.fromDir.x);
+  const cross = Math.sin(theta); // sideways component of the wind source
+
+  if (sim.type === "drone") {
+    // Lean the top toward the wind source about the horizontal axis up x from.
+    const axis = new THREE.Vector3(-sim.fromDir.y, sim.fromDir.x, 0).normalize();
+    q.setFromAxisAngle(axis, MAX_TILT * gain);
+  } else if (sim.type === "plane") {
+    const yaw = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      MAX_CRAB * cross * gain,
+    );
+    const roll = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1, 0, 0),
+      MAX_BANK * cross * gain,
+    );
+    q.multiplyQuaternions(yaw, roll);
+  } else {
+    q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), MAX_WEATHERCOCK * cross * gain);
+  }
+  return q;
+}
+
+// Smoothly slerps the wrapped mesh toward the wind-response attitude, pivoting
+// about the CG so the CG marker and force arrows stay anchored.
+function WindResponse({
+  target,
+  pivot,
+  children,
+}: {
+  target: THREE.Quaternion;
+  pivot: [number, number, number];
+  children: React.ReactNode;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    // Frame-rate independent smoothing toward the target attitude.
+    const k = 1 - Math.pow(0.0015, Math.min(dt, 0.05));
+    g.quaternion.slerp(targetRef.current, k);
+  });
+
+  return (
+    <group position={pivot}>
+      <group ref={ref}>
+        <group position={[-pivot[0], -pivot[1], -pivot[2]]}>{children}</group>
+      </group>
+    </group>
+  );
+}
+
 export function Scene({
   geometry,
   weightBalance,
+  windEnvelope,
+  windSpeedMs,
+  windDirDeg,
 }: {
   geometry: Geometry;
   weightBalance: WeightBalance | null;
+  windEnvelope?: WindEnvelope | null;
+  windSpeedMs?: number;
+  windDirDeg?: number;
 }) {
   const fit = computeFit(geometry);
   const markerRadius = fit.maxDim * 0.02;
   const reference = weightBalance?.stability.reference_mm ?? null;
+  const cg: [number, number, number] = weightBalance?.cg_mm ?? [0, 0, 0];
+
+  // Resolve the live-wind inputs once. Absent an envelope (or zero marginal),
+  // there is no simulation: the model sits neutral and no overlays render.
+  const marginal = windEnvelope?.marginal_max_wind_ms ?? 0;
+  let sim: WindSim | null = null;
+  if (windEnvelope && marginal > 0) {
+    const theta = THREE.MathUtils.degToRad(windDirDeg ?? 0);
+    const fromDir = new THREE.Vector3(Math.cos(theta), Math.sin(theta), 0);
+    sim = {
+      type: geometry.kind,
+      fromDir,
+      flowDir: fromDir.clone().negate(),
+      severity: (windSpeedMs ?? 0) / marginal,
+      recRatio: windEnvelope.recommended_max_wind_ms / marginal,
+    };
+  }
+  const target = sim ? responseQuaternion(sim) : new THREE.Quaternion();
+  const forceLen = fit.maxDim * 0.34;
+  const fieldExtent = fit.maxDim * 0.62;
 
   return (
     <Canvas
@@ -83,12 +191,32 @@ export function Scene({
 
       <group rotation={[-Math.PI / 2, 0, 0]} scale={fit.scale}>
         <group position={[-fit.center[0], -fit.center[1], -fit.center[2]]}>
-          <VehicleMesh geometry={geometry} />
+          <WindResponse target={target} pivot={cg}>
+            <VehicleMesh geometry={geometry} />
+          </WindResponse>
           {weightBalance && (
             <CGMarker position={weightBalance.cg_mm} radius={markerRadius} />
           )}
           {reference !== null && geometry.kind !== "drone" && (
             <ReferenceMarker x={reference} radius={markerRadius * 0.8} />
+          )}
+          {sim && (
+            <>
+              <WindField
+                flowDir={sim.flowDir}
+                severity={sim.severity}
+                recRatio={sim.recRatio}
+                extent={fieldExtent}
+              />
+              <ForceVectors
+                vehicleType={sim.type}
+                cg={cg}
+                fromDir={sim.fromDir}
+                flowDir={sim.flowDir}
+                severity={sim.severity}
+                baseLength={forceLen}
+              />
+            </>
           )}
         </group>
       </group>

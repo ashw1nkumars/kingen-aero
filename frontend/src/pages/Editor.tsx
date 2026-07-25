@@ -44,6 +44,9 @@ export function Editor() {
   const openDesign = useDesignStore((s) => s.openDesign);
   const geometry = useDesignStore((s) => s.params?.geometry ?? null);
   const weightBalance = useDesignStore((s) => s.analysis?.weight_balance ?? null);
+  const windEnvelope = useDesignStore((s) => s.analysis?.wind ?? null);
+  const windSpeedMs = useDesignStore((s) => s.windSpeedMs);
+  const windDirDeg = useDesignStore((s) => s.windDirDeg);
   const error = useDesignStore((s) => s.error);
   const status = useDesignStore((s) => s.status);
 
@@ -73,7 +76,13 @@ export function Editor() {
 
       <section className="col-center">
         {geometry ? (
-          <Scene geometry={geometry} weightBalance={weightBalance} />
+          <Scene
+            geometry={geometry}
+            weightBalance={weightBalance}
+            windEnvelope={windEnvelope}
+            windSpeedMs={windSpeedMs}
+            windDirDeg={windDirDeg}
+          />
         ) : (
           <EmptyState />
         )}

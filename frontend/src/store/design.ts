@@ -48,6 +48,11 @@ interface DesignState {
   status: EditorStatus;
   error: string | null;
 
+  // M3 live wind simulation. Client-side only: the chosen wind speed/direction
+  // are compared against the envelope thresholds that arrive with the analysis.
+  windSpeedMs: number;
+  windDirDeg: number;
+
   refreshList: () => Promise<void>;
   newDesign: (type: VehicleType) => Promise<void>;
   openDesign: (id: number) => Promise<void>;
@@ -57,6 +62,8 @@ interface DesignState {
   setComponentPosition: (id: string, axis: Axis, value: number) => void;
   setSpecField: (path: string, value: SpecValue) => void;
   setMaterialName: (name: string | null) => void;
+  setWindSpeedMs: (value: number) => void;
+  setWindDirDeg: (value: number) => void;
   deleteCurrent: () => Promise<void>;
 }
 
@@ -70,6 +77,10 @@ let specSaveTimer: ReturnType<typeof setTimeout> | null = null;
 // Bumped on every params/spec/material change; analysis responses only land if
 // still current.
 let analysisGeneration = 0;
+// Reset when a design is opened so the wind slider seeds itself once (to the
+// recommended wind) from the first envelope, then stays under user control
+// across later debounced recomputes.
+let windInitialized = false;
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : "request failed";
@@ -85,6 +96,25 @@ function defaultSpec(): SpecInput {
     use_case: "general",
     air_density_kg_m3: 1.225,
   };
+}
+
+// Wind-state update derived from a fresh analysis. On the first envelope after a
+// design opens, seed the slider to the recommended wind (headwind); afterwards
+// keep the user's choice but clamp it to the current envelope's slider range so
+// tweaking geometry never leaves the value out of bounds.
+function windPatch(
+  full: AnalysisFull,
+  current: number,
+): { windSpeedMs: number; windDirDeg?: number } | null {
+  const env = full.wind;
+  if (!env) return null;
+  if (!windInitialized) {
+    windInitialized = true;
+    return { windSpeedMs: env.recommended_max_wind_ms, windDirDeg: 0 };
+  }
+  const max = env.marginal_max_wind_ms * 1.5;
+  const clamped = Math.max(0, Math.min(current, max));
+  return clamped === current ? null : { windSpeedMs: clamped };
 }
 
 // Immutable nested set for a dotted spec path ("battery.mass_g") or a top-level
@@ -112,7 +142,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
       const full = await api.analysisFull(vehicleType, params, spec, materialName);
       // Discard if params/spec moved on while the request was in flight.
       if (generation !== analysisGeneration) return;
-      set({ analysis: full });
+      const wind = windPatch(full, get().windSpeedMs);
+      set({ analysis: full, ...wind });
     } catch (err) {
       if (generation !== analysisGeneration) return;
       set({ status: "error", error: errMsg(err) });
@@ -182,6 +213,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
   async function loadDesign(design: Design): Promise<void> {
     analysisGeneration += 1;
     const generation = analysisGeneration;
+    // Re-seed the wind slider from this design's first envelope.
+    windInitialized = false;
     set({
       currentId: design.id,
       vehicleType: design.vehicle_type,
@@ -211,7 +244,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
         get().materialName,
       );
       if (generation !== analysisGeneration) return;
-      set({ analysis: full, status: "ready" });
+      const wind = windPatch(full, get().windSpeedMs);
+      set({ analysis: full, status: "ready", ...wind });
     } catch (err) {
       if (generation !== analysisGeneration) return;
       set({ status: "error", error: errMsg(err) });
@@ -230,6 +264,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
     materialName: null,
     status: "idle",
     error: null,
+    windSpeedMs: 0,
+    windDirDeg: 0,
 
     refreshList: async () => {
       try {
@@ -308,12 +344,24 @@ export const useDesignStore = create<DesignState>((set, get) => {
       scheduleAnalysis();
     },
 
+    // Live wind controls: pure client-side state, no analysis refetch.
+    setWindSpeedMs: (value) => {
+      set({ windSpeedMs: Math.max(0, value) });
+    },
+
+    setWindDirDeg: (value) => {
+      // Normalise into 0..360 so the compass wraps cleanly.
+      const deg = ((value % 360) + 360) % 360;
+      set({ windDirDeg: deg });
+    },
+
     deleteCurrent: async () => {
       const { currentId } = get();
       if (currentId === null) return;
       set({ status: "loading" });
       try {
         await api.deleteDesign(currentId);
+        windInitialized = false;
         set({
           currentId: null,
           vehicleType: null,
@@ -323,6 +371,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
           analysis: null,
           materialName: null,
           status: "idle",
+          windSpeedMs: 0,
+          windDirDeg: 0,
         });
         await get().refreshList();
         const remaining = get().designs;

@@ -148,9 +148,34 @@ export interface CostEstimate {
   note: string;
 }
 
+// ── M3: wind operating envelope (numeric limits + qualitative conditions) ────
+export interface WindLimit {
+  label: string;
+  value_ms: number;
+  value_kmh: number;
+  hint: string;
+}
+
+// verdict is one of "ok" | "caution" | "risk".
+export interface WindCondition {
+  situation: string;
+  verdict: string;
+}
+
+export interface WindEnvelope {
+  vehicle_type: VehicleType;
+  recommended_max_wind_ms: number;
+  marginal_max_wind_ms: number;
+  summary: string;
+  limits: WindLimit[];
+  conditions: WindCondition[];
+  notes: string[];
+}
+
 export interface AnalysisFull {
   weight_balance: WeightBalance;
   aerodynamics: Aerodynamics;
+  wind: WindEnvelope | null;
   weaknesses: string[];
   materials: MaterialScore[];
   recommended_material: MaterialOut | null;
