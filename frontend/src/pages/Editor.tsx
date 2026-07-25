@@ -9,6 +9,7 @@ import { AnalysisPanel } from "../components/AnalysisPanel";
 import { ComponentsPanel } from "../components/ComponentsPanel";
 import { DesignSidebar } from "../components/DesignSidebar";
 import { GeometryPanel } from "../components/GeometryPanel";
+import { SpecPanel } from "../components/SpecPanel";
 import type { VehicleType } from "../schemas/types";
 import { Scene } from "../three/Scene";
 import { useDesignStore } from "../store/design";
@@ -42,7 +43,7 @@ export function Editor() {
   const refreshList = useDesignStore((s) => s.refreshList);
   const openDesign = useDesignStore((s) => s.openDesign);
   const geometry = useDesignStore((s) => s.params?.geometry ?? null);
-  const weightBalance = useDesignStore((s) => s.weightBalance);
+  const weightBalance = useDesignStore((s) => s.analysis?.weight_balance ?? null);
   const error = useDesignStore((s) => s.error);
   const status = useDesignStore((s) => s.status);
 
@@ -66,6 +67,7 @@ export function Editor() {
       <aside className="col-left">
         <DesignSidebar />
         <GeometryPanel />
+        <SpecPanel />
         <ComponentsPanel />
       </aside>
 

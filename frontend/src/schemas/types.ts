@@ -91,3 +91,99 @@ export interface WeightBalance {
   components: ComponentMass[];
   stability: Stability;
 }
+
+// ── M2: aerodynamics + material / print recommendations + cost ───────────────
+export interface Metric {
+  key: string;
+  label: string;
+  value: number;
+  unit: string;
+  good: boolean | null;
+  hint: string;
+}
+
+export interface Aerodynamics {
+  vehicle_type: VehicleType;
+  summary: string;
+  metrics: Metric[];
+  warnings: string[];
+}
+
+export interface MaterialOut {
+  id: number;
+  name: string;
+  density_g_cm3: number;
+  tensile_mpa: number;
+  hdt_c: number;
+  cost_per_kg: number;
+  printability: string;
+  notes: string;
+}
+
+export interface MaterialScore {
+  name: string;
+  score: number;
+  rationale: string;
+}
+
+export interface PrintSettingRec {
+  material: string;
+  part_class: string;
+  layer_height_mm: number;
+  infill_pct: number;
+  walls: number;
+  orientation_hint: string;
+  supports: boolean;
+  nozzle_c: number;
+  bed_c: number;
+  rationale: string;
+}
+
+export interface CostEstimate {
+  material: string;
+  printed_mass_g: number;
+  filament_cost: number;
+  currency: string;
+  print_time_h: number;
+  note: string;
+}
+
+export interface AnalysisFull {
+  weight_balance: WeightBalance;
+  aerodynamics: Aerodynamics;
+  weaknesses: string[];
+  materials: MaterialScore[];
+  recommended_material: MaterialOut | null;
+  print_settings: PrintSettingRec | null;
+  cost: CostEstimate | null;
+}
+
+// ── M2: build inputs (specification) ─────────────────────────────────────────
+export interface MotorSpec {
+  kv: number | null;
+  max_thrust_g: number | null;
+  mass_g: number;
+  count: number;
+}
+
+export interface BatterySpec {
+  mass_g: number;
+  capacity_mah: number;
+  cells: number;
+  voltage_v: number;
+}
+
+export interface SpecInput {
+  motor: MotorSpec;
+  battery: BatterySpec;
+  payload_g: number;
+  use_case: string;
+  air_density_kg_m3: number;
+}
+
+// Response shape for GET/PUT /designs/{id}/specification.
+export interface SpecificationOut {
+  id: number;
+  design_id: number;
+  data: SpecInput;
+}

@@ -82,6 +82,29 @@ async def test_recommend_then_stateless_analysis(client):
     assert resp.json()["stability"]["metric"] == "static_margin_pct"
 
 
+async def test_full_analysis_endpoints(client):
+    resp = await client.post("/api/designs", json={"name": "Quad", "vehicle_type": "drone"})
+    design = resp.json()
+    did = design["id"]
+
+    resp = await client.post(
+        "/api/analysis/full",
+        json={"vehicle_type": "drone", "params": design["params"], "spec": {}},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["weight_balance"]["total_mass_g"] > 0
+    assert body["aerodynamics"]["vehicle_type"] == "drone"
+    assert "materials" in body and "weaknesses" in body
+
+    resp = await client.get(f"/api/designs/{did}/analysis")
+    assert resp.status_code == 200
+    assert resp.json()["aerodynamics"]["summary"]
+
+    resp = await client.get("/api/materials")
+    assert resp.status_code == 200  # empty in the test DB (seed runs in the app)
+
+
 async def test_specification_upsert(client):
     resp = await client.post("/api/designs", json={"name": "Plane", "vehicle_type": "plane"})
     did = resp.json()["id"]

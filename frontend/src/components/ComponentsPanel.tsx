@@ -12,7 +12,7 @@ const AXES: { axis: 0 | 1 | 2; label: string }[] = [
 
 export function ComponentsPanel() {
   const components = useDesignStore((s) => s.params?.components ?? null);
-  const weightBalance = useDesignStore((s) => s.weightBalance);
+  const weightBalance = useDesignStore((s) => s.analysis?.weight_balance ?? null);
   const setComponentMass = useDesignStore((s) => s.setComponentMass);
   const setComponentPosition = useDesignStore((s) => s.setComponentPosition);
 

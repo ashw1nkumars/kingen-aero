@@ -2,9 +2,13 @@
 // works behind the nginx proxy (prod) and the Vite dev proxy (dev).
 
 import type {
+  AnalysisFull,
   Design,
   DesignParams,
   DesignSummary,
+  MaterialOut,
+  SpecificationOut,
+  SpecInput,
   VehicleType,
   WeightBalance,
 } from "../schemas/types";
@@ -36,6 +40,16 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 async function patch<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function put<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -75,6 +89,32 @@ export const api = {
 
   weightBalance: (vehicle_type: VehicleType, params: DesignParams) =>
     post<WeightBalance>("/analysis/weight-balance", { vehicle_type, params }),
+
+  listMaterials: () => get<MaterialOut[]>("/materials"),
+
+  analysisFull: (
+    vehicle_type: VehicleType,
+    params: DesignParams,
+    spec: SpecInput,
+    material_name?: string | null,
+  ) =>
+    post<AnalysisFull>("/analysis/full", {
+      vehicle_type,
+      params,
+      spec,
+      material_name: material_name ?? null,
+    }),
+
+  // Returns null when no specification is stored yet (backend 404).
+  getSpecification: async (id: number): Promise<SpecificationOut | null> => {
+    const res = await fetch(`${BASE}/designs/${id}/specification`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as SpecificationOut;
+  },
+
+  setSpecification: (id: number, spec: SpecInput) =>
+    put<SpecificationOut>(`/designs/${id}/specification`, spec),
 
   exportUrl: (id: number, fmt: "stl" | "3mf") =>
     `${BASE}/designs/${id}/export?fmt=${fmt}`,
