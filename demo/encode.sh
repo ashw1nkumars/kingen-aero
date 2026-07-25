@@ -25,14 +25,12 @@ ffmpeg -y -i "$SRC" \
 # Poster frame (~2s in).
 ffmpeg -y -ss 2 -i "$SRC" -frames:v 1 -vf "scale=1280:-2" "$PUBLIC/demo-poster.jpg"
 
-# Optimized gif for the README (first 18s, palette, 12 fps, 820px wide).
-ffmpeg -y -t 18 -i "$SRC" -vf "fps=12,scale=820:-1:flags=lanczos,palettegen=stats_mode=diff" /tmp/kga_pal.png
-ffmpeg -y -t 18 -i "$SRC" -i /tmp/kga_pal.png \
-  -lavfi "fps=12,scale=820:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3" \
+# Optimized gif for the README (first 15s, palette, 11 fps, 720px wide) to keep
+# it comfortably under ~6 MB.
+ffmpeg -y -t 15 -i "$SRC" -vf "fps=11,scale=720:-1:flags=lanczos,palettegen=stats_mode=diff" /tmp/kga_pal.png
+ffmpeg -y -t 15 -i "$SRC" -i /tmp/kga_pal.png \
+  -lavfi "fps=11,scale=720:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4" \
   "$DOCS/demo.gif"
-
-cp "$PUBLIC/demo.mp4" "$DOCS/demo.mp4"
-cp "$PUBLIC/demo.gif" "$PUBLIC/demo.gif" 2>/dev/null || true
 
 echo "== outputs =="
 ls -lh "$PUBLIC/demo.mp4" "$PUBLIC/demo-poster.jpg" "$DOCS/demo.gif"
