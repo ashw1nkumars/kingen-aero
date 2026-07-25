@@ -3,6 +3,7 @@
 // weight/balance result and a small bar visualising it.
 
 import { useDesignStore } from "../store/design";
+import { Module } from "./Module";
 
 const AXES: { axis: 0 | 1 | 2; label: string }[] = [
   { axis: 0, label: "x" },
@@ -28,11 +29,13 @@ export function ComponentsPanel() {
   };
 
   return (
-    <section className="panel">
-      <h2 className="panel-title">
-        <span className="label">Components</span>
-        <span className="panel-tag">{components.length}</span>
-      </h2>
+    <Module
+      id="components"
+      title="Components"
+      group="left"
+      defaultOpen
+      summary={<span className="panel-tag">{components.length}</span>}
+    >
       <div className="components">
         {components.map((c) => {
           const frac = fractionById.get(c.id);
@@ -82,6 +85,6 @@ export function ComponentsPanel() {
           );
         })}
       </div>
-    </section>
+    </Module>
   );
 }

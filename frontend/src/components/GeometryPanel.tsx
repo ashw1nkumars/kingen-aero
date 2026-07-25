@@ -4,6 +4,7 @@
 
 import type { VehicleType } from "../schemas/types";
 import { useDesignStore } from "../store/design";
+import { Module } from "./Module";
 
 interface FieldSpec {
   key: string;
@@ -95,11 +96,13 @@ export function GeometryPanel() {
   const values = geometry as unknown as Record<string, number>;
 
   return (
-    <section className="panel">
-      <h2 className="panel-title">
-        <span className="label">Geometry</span>
-        <span className="panel-tag">{geometry.kind}</span>
-      </h2>
+    <Module
+      id="geometry"
+      title="Geometry"
+      group="left"
+      defaultOpen
+      summary={<span className="panel-tag">{geometry.kind}</span>}
+    >
       <div className="fields">
         {specs.map((spec) => (
           <SliderField
@@ -110,6 +113,6 @@ export function GeometryPanel() {
           />
         ))}
       </div>
-    </section>
+    </Module>
   );
 }

@@ -4,6 +4,7 @@
 // debounced analysis + specification autosave.
 
 import { useDesignStore } from "../store/design";
+import { Module } from "./Module";
 
 // Values chosen so the substrings match the backend use-case keyword buckets.
 const USE_CASES: { value: string; label: string }[] = [
@@ -98,11 +99,7 @@ export function SpecPanel() {
   ];
 
   return (
-    <section className="panel">
-      <h2 className="panel-title">
-        <span className="label">Build inputs</span>
-      </h2>
-
+    <Module id="spec" title="Build inputs" group="left" defaultOpen>
       <label className="field">
         <span className="field-label">Use case</span>
         <select
@@ -146,6 +143,6 @@ export function SpecPanel() {
           />
         </div>
       </div>
-    </section>
+    </Module>
   );
 }

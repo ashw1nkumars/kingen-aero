@@ -4,6 +4,7 @@
 // bounding box. The Build inputs, Components and Analysis panels are unaffected.
 
 import { useDesignStore } from "../store/design";
+import { Module } from "./Module";
 
 // The bounding box is either [minx, miny, minz, maxx, maxy, maxz] or extents
 // [sx, sy, sz]; render the three side lengths in millimetres either way.
@@ -23,12 +24,13 @@ export function ImportedModelCard() {
   if (!mesh) return null;
 
   return (
-    <section className="panel">
-      <h2 className="panel-title">
-        <span className="label">Imported model</span>
-        <span className="panel-tag">upload</span>
-      </h2>
-
+    <Module
+      id="imported"
+      title="Imported model"
+      group="left"
+      defaultOpen
+      summary={<span className="panel-tag">upload</span>}
+    >
       <div className="kv-card">
         <div className="kv-row">
           <span className="kv-label">File</span>
@@ -61,6 +63,6 @@ export function ImportedModelCard() {
       <p className="imported-note">
         Analysis is estimated from your mesh bounding box (approximate).
       </p>
-    </section>
+    </Module>
   );
 }
