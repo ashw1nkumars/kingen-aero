@@ -45,6 +45,9 @@ select = ["E", "F", "I", "UP", "B"]
 "db/seed_reference.py" = ["E501"]
 # Human-readable advisory message strings run a little long.
 "helpers/weight.py" = ["E501"]
+"helpers/aerodynamics.py" = ["E501"]
+"helpers/materials.py" = ["E501"]
+"helpers/cost.py" = ["E501"]
 # Migrations are generated-style; long column definitions are natural.
 "db/migrations/versions/*.py" = ["E501"]
 

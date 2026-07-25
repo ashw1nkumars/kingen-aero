@@ -1,22 +1,25 @@
 // Central editor state. One store holds the design list plus the currently
-// open design (name, params, computed weight/balance). Any change to params
-// schedules two debounced side effects:
-//   - ~250ms: recompute weight/balance via the analysis endpoint
-//   - ~600ms: autosave the design via PATCH
+// open design (name, params, build inputs, and the full analysis payload).
+// Any change to params or spec schedules debounced side effects:
+//   - ~250ms: recompute the full analysis via POST /analysis/full
+//   - ~600ms: autosave the design params via PATCH /designs/{id}
+//   - ~600ms: persist the build inputs via PUT /designs/{id}/specification
 // A monotonic generation counter guards against stale analysis responses
-// clobbering fresher params.
+// clobbering fresher params or spec.
 
 import { create } from "zustand";
 
 import { api } from "../api/client";
 import type {
+  AnalysisFull,
   Component,
   Design,
   DesignParams,
   DesignSummary,
   Geometry,
+  MaterialOut,
+  SpecInput,
   VehicleType,
-  WeightBalance,
 } from "../schemas/types";
 
 export type Axis = 0 | 1 | 2;
@@ -28,13 +31,20 @@ export type EditorStatus =
   | "saving"
   | "error";
 
+// Value written by the build-inputs panel: numbers, the use_case string, or
+// null for optional motor fields (kv / max_thrust_g).
+export type SpecValue = number | string | null;
+
 interface DesignState {
   designs: DesignSummary[];
   currentId: number | null;
   vehicleType: VehicleType | null;
   name: string;
   params: DesignParams | null;
-  weightBalance: WeightBalance | null;
+  spec: SpecInput;
+  analysis: AnalysisFull | null;
+  materials: MaterialOut[];
+  materialName: string | null;
   status: EditorStatus;
   error: string | null;
 
@@ -45,32 +55,66 @@ interface DesignState {
   setGeometryField: (key: string, value: number) => void;
   setComponentMass: (id: string, value: number) => void;
   setComponentPosition: (id: string, axis: Axis, value: number) => void;
+  setSpecField: (path: string, value: SpecValue) => void;
+  setMaterialName: (name: string | null) => void;
   deleteCurrent: () => Promise<void>;
 }
 
 const ANALYSIS_DEBOUNCE_MS = 250;
 const SAVE_DEBOUNCE_MS = 600;
+const SPEC_SAVE_DEBOUNCE_MS = 600;
 
 let analysisTimer: ReturnType<typeof setTimeout> | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-// Bumped on every params change; analysis responses only land if still current.
-let paramsGeneration = 0;
+let specSaveTimer: ReturnType<typeof setTimeout> | null = null;
+// Bumped on every params/spec/material change; analysis responses only land if
+// still current.
+let analysisGeneration = 0;
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : "request failed";
 }
 
+// Fresh copy each time so opening a design without a stored spec never shares a
+// mutable reference with another design.
+function defaultSpec(): SpecInput {
+  return {
+    motor: { kv: null, max_thrust_g: null, mass_g: 30, count: 1 },
+    battery: { mass_g: 180, capacity_mah: 1500, cells: 4, voltage_v: 14.8 },
+    payload_g: 0,
+    use_case: "general",
+    air_density_kg_m3: 1.225,
+  };
+}
+
+// Immutable nested set for a dotted spec path ("battery.mass_g") or a top-level
+// field ("payload_g"). Only motor / battery are nested groups.
+function applySpecField(spec: SpecInput, path: string, value: SpecValue): SpecInput {
+  const parts = path.split(".");
+  if (parts.length === 1) {
+    return { ...spec, [parts[0]]: value } as SpecInput;
+  }
+  const [group, field] = parts;
+  if (group === "motor") {
+    return { ...spec, motor: { ...spec.motor, [field]: value } };
+  }
+  if (group === "battery") {
+    return { ...spec, battery: { ...spec.battery, [field]: value } };
+  }
+  return spec;
+}
+
 export const useDesignStore = create<DesignState>((set, get) => {
   async function runAnalysis(generation: number): Promise<void> {
-    const { vehicleType, params } = get();
+    const { vehicleType, params, spec, materialName } = get();
     if (!vehicleType || !params) return;
     try {
-      const wb = await api.weightBalance(vehicleType, params);
-      // Discard if params moved on while the request was in flight.
-      if (generation !== paramsGeneration) return;
-      set({ weightBalance: wb });
+      const full = await api.analysisFull(vehicleType, params, spec, materialName);
+      // Discard if params/spec moved on while the request was in flight.
+      if (generation !== analysisGeneration) return;
+      set({ analysis: full });
     } catch (err) {
-      if (generation !== paramsGeneration) return;
+      if (generation !== analysisGeneration) return;
       set({ status: "error", error: errMsg(err) });
     }
   }
@@ -93,9 +137,22 @@ export const useDesignStore = create<DesignState>((set, get) => {
     }
   }
 
+  async function runSpecSave(): Promise<void> {
+    const { currentId, spec } = get();
+    if (currentId === null) return;
+    try {
+      await api.setSpecification(currentId, spec);
+    } catch (err) {
+      set({ status: "error", error: errMsg(err) });
+    }
+  }
+
+  // Bumps the generation and (re)arms the debounced analysis. Called for any
+  // input that changes the analysis result: params, spec, or material choice.
   function scheduleAnalysis(): void {
+    analysisGeneration += 1;
+    const generation = analysisGeneration;
     if (analysisTimer) clearTimeout(analysisTimer);
-    const generation = paramsGeneration;
     analysisTimer = setTimeout(() => {
       void runAnalysis(generation);
     }, ANALYSIS_DEBOUNCE_MS);
@@ -108,32 +165,55 @@ export const useDesignStore = create<DesignState>((set, get) => {
     }, SAVE_DEBOUNCE_MS);
   }
 
-  // Applies an immutable params update and kicks off both debounced effects.
+  function scheduleSpecSave(): void {
+    if (specSaveTimer) clearTimeout(specSaveTimer);
+    specSaveTimer = setTimeout(() => {
+      void runSpecSave();
+    }, SPEC_SAVE_DEBOUNCE_MS);
+  }
+
+  // Applies an immutable params update and kicks off the debounced effects.
   function commitParams(next: DesignParams): void {
-    paramsGeneration += 1;
     set({ params: next });
     scheduleAnalysis();
     scheduleSave();
   }
 
   async function loadDesign(design: Design): Promise<void> {
-    paramsGeneration += 1;
+    analysisGeneration += 1;
+    const generation = analysisGeneration;
     set({
       currentId: design.id,
       vehicleType: design.vehicle_type,
       name: design.name,
       params: design.params,
-      weightBalance: null,
+      analysis: null,
+      materialName: null,
       status: "loading",
       error: null,
     });
-    const generation = paramsGeneration;
     try {
-      const wb = await api.weightBalance(design.vehicle_type, design.params);
-      if (generation !== paramsGeneration) return;
-      set({ weightBalance: wb, status: "ready" });
+      // Build inputs: fall back to defaults when none are stored yet.
+      const specOut = await api.getSpecification(design.id);
+      const spec = specOut?.data ?? defaultSpec();
+      // Material reference list is stable; fetch it once and cache.
+      let materials = get().materials;
+      if (materials.length === 0) {
+        materials = await api.listMaterials();
+      }
+      if (generation !== analysisGeneration) return;
+      set({ spec, materials });
+
+      const full = await api.analysisFull(
+        design.vehicle_type,
+        design.params,
+        spec,
+        get().materialName,
+      );
+      if (generation !== analysisGeneration) return;
+      set({ analysis: full, status: "ready" });
     } catch (err) {
-      if (generation !== paramsGeneration) return;
+      if (generation !== analysisGeneration) return;
       set({ status: "error", error: errMsg(err) });
     }
   }
@@ -144,7 +224,10 @@ export const useDesignStore = create<DesignState>((set, get) => {
     vehicleType: null,
     name: "",
     params: null,
-    weightBalance: null,
+    spec: defaultSpec(),
+    analysis: null,
+    materials: [],
+    materialName: null,
     status: "idle",
     error: null,
 
@@ -213,6 +296,18 @@ export const useDesignStore = create<DesignState>((set, get) => {
       commitParams({ ...params, components });
     },
 
+    setSpecField: (path, value) => {
+      const next = applySpecField(get().spec, path, value);
+      set({ spec: next });
+      scheduleAnalysis();
+      scheduleSpecSave();
+    },
+
+    setMaterialName: (name) => {
+      set({ materialName: name });
+      scheduleAnalysis();
+    },
+
     deleteCurrent: async () => {
       const { currentId } = get();
       if (currentId === null) return;
@@ -224,7 +319,9 @@ export const useDesignStore = create<DesignState>((set, get) => {
           vehicleType: null,
           name: "",
           params: null,
-          weightBalance: null,
+          spec: defaultSpec(),
+          analysis: null,
+          materialName: null,
           status: "idle",
         });
         await get().refreshList();

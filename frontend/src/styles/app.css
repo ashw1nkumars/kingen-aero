@@ -744,6 +744,271 @@ input.text-input:focus,
   color: var(--bad);
 }
 
+/* ══ M2 analysis ══════════════════════════════════════════════════════════════
+ * Build-inputs panel, aerodynamics table, material scoring, print + cost cards.
+ * All colours reuse the shared tokens (--ok / --warn / --accent / --faint). */
+
+/* ── Build inputs (spec panel) ───────────────────────────────────────────── */
+select.select-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 0.85rem;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+select.select-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.spec-group {
+  margin-top: 12px;
+}
+.spec-group .mini-label {
+  margin-bottom: 6px;
+}
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+/* ── Analysis body: stacked sections that scroll with the right rail ─────── */
+.analysis-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.analysis-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.analysis-section + .analysis-section {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.section-label {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.section-label::before {
+  content: "// ";
+  color: var(--accent);
+}
+.section-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+/* ── Aerodynamics metric table ───────────────────────────────────────────── */
+.metric-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.metric-table tr + tr {
+  border-top: 1px solid var(--border);
+}
+.metric-table th {
+  text-align: left;
+  font-weight: 400;
+  padding: 8px 0;
+  vertical-align: top;
+}
+.mt-label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.mt-hint {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--faint);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.metric-table td.mt-value {
+  text-align: right;
+  vertical-align: top;
+  padding: 8px 0;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.mt-value.metric-good {
+  color: var(--ok);
+}
+.mt-value.metric-warn {
+  color: var(--warn);
+}
+.mt-unit {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-left: 3px;
+}
+
+/* ── Callouts (aero warnings, weaknesses) ────────────────────────────────── */
+.callout {
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.callout ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.callout li + li {
+  margin-top: 4px;
+}
+.callout.warn {
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.08);
+  color: var(--warn);
+}
+
+/* ── Recommended material ────────────────────────────────────────────────── */
+.rec-material {
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 11px 12px;
+}
+.rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.rec-name {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 1rem;
+}
+.rec-tag {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.rec-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rec-stats span {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.rec-notes {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* ── Material score list ─────────────────────────────────────────────────── */
+.score-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.score-row {
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--surface);
+}
+.score-row.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+.score-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.score-name {
+  font-size: 0.86rem;
+}
+.score-num {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.score-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.score-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--faint);
+  transition: width 0.2s ease;
+}
+.score-bar span.active {
+  background: var(--accent);
+}
+.score-rationale {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* ── Key/value cards (print settings, cost) ──────────────────────────────── */
+.kv-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.kv-row + .kv-row {
+  border-top: 1px solid var(--border);
+}
+.kv-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.kv-value {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--text);
+  text-align: right;
+}
+
 /* ── Empty state ─────────────────────────────────────────────────────────── */
 .empty-state {
   position: absolute;
