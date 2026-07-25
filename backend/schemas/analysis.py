@@ -134,6 +134,7 @@ class AdviceRequest(BaseModel):
     vehicle_type: VehicleType
     params: DesignParams
     spec: SpecificationInput = Field(default_factory=SpecificationInput)
+    provider: str | None = None  # optional per-request LLM override
 
 
 class AdviceOut(BaseModel):

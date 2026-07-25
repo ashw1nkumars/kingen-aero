@@ -81,6 +81,22 @@ export const api = {
 
   listDesigns: () => get<DesignSummary[]>("/designs"),
   createDesign: (body: NewDesignBody) => post<Design>("/designs", body),
+
+  // Upload one or more mesh files (or a zip) and get back a Design whose
+  // params.source === "upload". `form` must already carry the `files`, `name`,
+  // `vehicle_type` and optional `mass_g` fields. We deliberately do NOT set a
+  // Content-Type header so the browser writes the multipart boundary itself.
+  uploadDesign: async (form: FormData): Promise<Design> => {
+    const res = await fetch(`${BASE}/designs/upload`, {
+      method: "POST",
+      body: form,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as Design;
+  },
+
+  // Binary glTF of the merged, decimated upload, centred at the origin in mm.
+  modelUrl: (id: number): string => `${BASE}/designs/${id}/model.glb`,
   getDesign: (id: number) => get<Design>(`/designs/${id}`),
   updateDesign: (id: number, body: UpdateDesignBody) =>
     patch<Design>(`/designs/${id}`, body),
@@ -113,8 +129,12 @@ export const api = {
 
   // M4: qualitative LLM feedback on the current design. May take a few seconds
   // when a live provider is configured; deterministic offline mock by default.
-  getAdvice: (vehicle_type: VehicleType, params: DesignParams, spec: SpecInput) =>
-    post<Advice>("/analysis/advice", { vehicle_type, params, spec }),
+  getAdvice: (
+    vehicle_type: VehicleType,
+    params: DesignParams,
+    spec: SpecInput,
+    provider?: string | null,
+  ) => post<Advice>("/analysis/advice", { vehicle_type, params, spec, provider }),
 
   // Returns null when no specification is stored yet (backend 404).
   getSpecification: async (id: number): Promise<SpecificationOut | null> => {

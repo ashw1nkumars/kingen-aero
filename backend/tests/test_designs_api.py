@@ -105,6 +105,45 @@ async def test_full_analysis_endpoints(client):
     assert resp.status_code == 200  # empty in the test DB (seed runs in the app)
 
 
+async def test_upload_model_and_serve_glb(client):
+    import trimesh
+
+    stl = trimesh.creation.box(extents=(120, 80, 20)).export(file_type="stl")
+    if not isinstance(stl, bytes):
+        stl = stl.encode()
+
+    resp = await client.post(
+        "/api/designs/upload",
+        data={"name": "Uploaded Jet", "vehicle_type": "plane", "mass_g": "800"},
+        files=[("files", ("box.stl", stl, "model/stl"))],
+    )
+    assert resp.status_code == 201, resp.text
+    design = resp.json()
+    did = design["id"]
+    assert design["params"]["source"] == "upload"
+    assert design["params"]["mesh"]["faces"] > 0
+    assert design["params"]["components"][0]["mass_g"] == 800
+
+    resp = await client.get(f"/api/designs/{did}/model.glb")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "model/gltf-binary"
+    assert len(resp.content) > 0
+
+    # analysis runs on the uploaded design
+    resp = await client.post(
+        "/api/analysis/full",
+        json={"vehicle_type": "plane", "params": design["params"], "spec": {}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["weight_balance"]["total_mass_g"] == 800
+
+    # delete removes the mesh file
+    resp = await client.delete(f"/api/designs/{did}")
+    assert resp.status_code == 204
+    resp = await client.get(f"/api/designs/{did}/model.glb")
+    assert resp.status_code == 404
+
+
 async def test_providers_and_advice(client):
     resp = await client.get("/api/providers")
     assert resp.status_code == 200

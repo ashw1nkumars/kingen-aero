@@ -46,9 +46,25 @@ export interface RocketGeometry {
 
 export type Geometry = DroneGeometry | PlaneGeometry | RocketGeometry;
 
+// Facts about an uploaded mesh, returned by POST /designs/upload on the design
+// whose params.source === "upload". `bbox_mm` is the axis-aligned bounding box
+// in millimetres; the mesh is centred at the origin in the same frame.
+export interface MeshMeta {
+  filename: string;
+  faces: number;
+  bbox_mm: number[];
+  surface_area_cm2: number;
+  volume_cm3: number | null;
+  watertight: boolean;
+}
+
 export interface DesignParams {
   geometry: Geometry;
   components: Component[];
+  // "parametric" for slider-built designs (mesh null); "upload" for imported
+  // meshes (mesh set). Existing designs are "parametric" with mesh null.
+  source: "parametric" | "upload";
+  mesh: MeshMeta | null;
 }
 
 export interface DesignSummary {
@@ -220,6 +236,7 @@ export interface ProvidersInfo {
   active: string;
   resolved: string;
   available: Record<string, boolean>;
+  models?: Record<string, string>;
 }
 
 // POST /analysis/advice returns qualitative feedback on the current design.

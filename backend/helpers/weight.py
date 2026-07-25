@@ -160,6 +160,38 @@ def _drone_stability(g: DroneGeometry, cg: tuple[float, float, float]) -> Stabil
     )
 
 
+def upload_stability(cg_mm: tuple[float, float, float], bbox_mm: list[float]) -> Stability:
+    """Orientation-agnostic balance for imported meshes.
+
+    A parametric static margin / caliber is meaningless for an arbitrary mesh
+    (no wing/tail/fin decomposition, unknown orientation). Instead report how
+    far the center of gravity sits from the model's geometric center, as a
+    fraction of its size - a real, honest balance property.
+    """
+    half = (max(bbox_mm) / 2.0) if bbox_mm else 1.0
+    half = half or 1.0
+    offset = math.sqrt(cg_mm[0] ** 2 + cg_mm[1] ** 2 + cg_mm[2] ** 2)
+    pct = offset / half * 100.0
+    if pct <= 15:
+        label, ok = "balanced", True
+    elif pct <= 30:
+        label, ok = "slightly off", False
+    else:
+        label, ok = "unbalanced", False
+    notes = []
+    if pct > 15:
+        notes.append("The center of gravity is offset from the model center; add ballast or reposition heavy parts.")
+    return Stability(
+        metric="cg_offset_pct",
+        value=round(pct, 1),
+        label=label,
+        ok=ok,
+        target="< 15% of model size",
+        reference_mm=None,
+        notes=notes,
+    )
+
+
 def compute_weight_balance(
     vehicle_type: VehicleType,
     geometry: DroneGeometry | PlaneGeometry | RocketGeometry,

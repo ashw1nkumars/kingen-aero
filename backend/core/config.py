@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434/v1"
     ollama_model: str = "llama3.1"
 
+    # ── Uploaded-model storage ───────────────────────────────────────────────
+    mesh_dir: str = "data/meshes"
+
     # ── Limits ───────────────────────────────────────────────────────────────
     rate_limit_analyze: int = 240
     rate_limit_window_seconds: int = 3600

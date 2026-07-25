@@ -47,6 +47,14 @@ estimate - so you validate a design before committing filament to it.
 - [Contributing](#contributing)
 - [License](#license)
 
+## Gallery: bring your own model
+
+Upload one or more STL / OBJ / PLY / 3MF files (or a zip) and Kingen Aero merges
+the parts, renders your actual mesh, and runs the same analysis on it. Five real
+community print models put through it are in [`docs/GALLERY.md`](docs/GALLERY.md).
+
+<img src="docs/gallery/mfr-race-drone.jpg" alt="An uploaded FPV race-drone frame rendered and analyzed in Kingen Aero" width="860" />
+
 ## What it does
 
 1. **Design** - pick a vehicle type (drone / rocket / plane), enter your build

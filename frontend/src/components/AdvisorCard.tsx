@@ -16,20 +16,41 @@ export function AdvisorCard() {
   const adviceLoading = useDesignStore((s) => s.adviceLoading);
   const adviceError = useDesignStore((s) => s.adviceError);
   const requestAdvice = useDesignStore((s) => s.requestAdvice);
+  const selectedProvider = useDesignStore((s) => s.selectedProvider);
+  const setSelectedProvider = useDesignStore((s) => s.setSelectedProvider);
 
   const resolved = providers?.resolved ?? null;
-  const isMock = resolved === "mock";
+  const choices = providers ? Object.keys(providers.available).filter((k) => providers.available[k]) : [];
+  const isMock = (selectedProvider ?? resolved) === "mock";
 
   return (
     <div className="analysis-section advisor">
       <div className="advisor-head">
         <span className="section-label">Design advisor</span>
-        {resolved && <span className="advisor-badge">{resolved}</span>}
+        {resolved && <span className="advisor-badge">{selectedProvider ?? resolved}</span>}
       </div>
+
+      {choices.length > 0 && (
+        <label className="advisor-model">
+          <span className="mini-label">Model</span>
+          <select
+            className="select-input"
+            value={selectedProvider ?? resolved ?? ""}
+            onChange={(e) => setSelectedProvider(e.target.value)}
+          >
+            {choices.map((k) => (
+              <option key={k} value={k}>
+                {k}
+                {providers?.models?.[k] ? ` (${providers.models[k]})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {isMock && (
         <p className="advisor-note">
-          offline mock - set an LLM provider to get live advice
+          offline mock - pick a configured provider above for live advice
         </p>
       )}
 

@@ -44,6 +44,9 @@ services:
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-deepseek/deepseek-chat}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1}
+      MESH_DIR: /app/data/meshes
+    volumes:
+      - meshdata:/app/data
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -81,3 +84,4 @@ services:
 
 volumes:
   pgdata:
+  meshdata:

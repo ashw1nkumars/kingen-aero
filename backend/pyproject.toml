@@ -17,6 +17,7 @@ dependencies = [
     "scipy>=1.14",
     "trimesh>=4.5",
     "numpy-stl>=3.1",
+    "fast-simplification>=0.1.7",
     "celery>=5.4",
     "python-multipart>=0.0.20",
 ]

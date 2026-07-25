@@ -50,6 +50,11 @@ interface DesignState {
   status: EditorStatus;
   error: string | null;
 
+  // Model upload. `uploading` gates the upload form's spinner/disabled state;
+  // `uploadError` surfaces a failed upload without disturbing the open design.
+  uploading: boolean;
+  uploadError: string | null;
+
   // M3 live wind simulation. Client-side only: the chosen wind speed/direction
   // are compared against the envelope thresholds that arrive with the analysis.
   windSpeedMs: number;
@@ -63,9 +68,17 @@ interface DesignState {
   advice: Advice | null;
   adviceLoading: boolean;
   adviceError: string | null;
+  // The LLM the advisor should use for the next request; null = server default.
+  selectedProvider: string | null;
 
   refreshList: () => Promise<void>;
   newDesign: (type: VehicleType) => Promise<void>;
+  uploadDesign: (
+    files: File[],
+    name: string,
+    vehicleType: VehicleType,
+    massG: number | null,
+  ) => Promise<void>;
   openDesign: (id: number) => Promise<void>;
   setName: (name: string) => void;
   setGeometryField: (key: string, value: number) => void;
@@ -77,6 +90,7 @@ interface DesignState {
   setWindDirDeg: (value: number) => void;
   loadProviders: () => Promise<void>;
   requestAdvice: () => Promise<void>;
+  setSelectedProvider: (name: string | null) => void;
   deleteCurrent: () => Promise<void>;
 }
 
@@ -287,12 +301,15 @@ export const useDesignStore = create<DesignState>((set, get) => {
     materialName: null,
     status: "idle",
     error: null,
+    uploading: false,
+    uploadError: null,
     windSpeedMs: 0,
     windDirDeg: 0,
     providers: null,
     advice: null,
     adviceLoading: false,
     adviceError: null,
+    selectedProvider: null,
 
     refreshList: async () => {
       try {
@@ -312,6 +329,27 @@ export const useDesignStore = create<DesignState>((set, get) => {
         await loadDesign(design);
       } catch (err) {
         set({ status: "error", error: errMsg(err) });
+      }
+    },
+
+    // Upload one or more mesh files (or a zip). Builds the multipart form,
+    // POSTs it, then reuses loadDesign so the returned upload opens exactly like
+    // any other design (spec + analysis + providers all load). Big multi-part
+    // models can take several seconds, so `uploading` gates the form UI.
+    uploadDesign: async (files, name, vehicleType, massG) => {
+      set({ uploading: true, uploadError: null });
+      try {
+        const form = new FormData();
+        for (const file of files) form.append("files", file);
+        form.append("name", name);
+        form.append("vehicle_type", vehicleType);
+        if (massG !== null) form.append("mass_g", String(massG));
+        const design = await api.uploadDesign(form);
+        await get().refreshList();
+        await loadDesign(design);
+        set({ uploading: false });
+      } catch (err) {
+        set({ uploading: false, uploadError: errMsg(err) });
       }
     },
 
@@ -390,7 +428,11 @@ export const useDesignStore = create<DesignState>((set, get) => {
       providersRequested = true;
       try {
         const providers = await api.getProviders();
-        set({ providers });
+        set((s) => ({
+          providers,
+          // Default the picker to whatever the server resolves, once.
+          selectedProvider: s.selectedProvider ?? providers.resolved,
+        }));
       } catch {
         // Allow a later design load to retry; leave the badge unrendered.
         providersRequested = false;
@@ -405,7 +447,7 @@ export const useDesignStore = create<DesignState>((set, get) => {
       if (!vehicleType || !params) return;
       set({ adviceLoading: true, adviceError: null });
       try {
-        const advice = await api.getAdvice(vehicleType, params, spec);
+        const advice = await api.getAdvice(vehicleType, params, spec, get().selectedProvider);
         if (get().currentId !== currentId) return;
         set({ advice, adviceLoading: false });
       } catch (err) {
@@ -413,6 +455,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
         set({ adviceError: errMsg(err), adviceLoading: false });
       }
     },
+
+    setSelectedProvider: (name) => set({ selectedProvider: name }),
 
     deleteCurrent: async () => {
       const { currentId } = get();
