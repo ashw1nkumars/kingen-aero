@@ -1,125 +1,210 @@
-// Wind field overlay (M3 Phase 2). A small lattice of parallel arrows drifting
-// across the scene in the wind's flow direction. Length, opacity and colour all
-// scale with how hard the chosen wind is relative to the marginal limit:
-//   calm  -> short, faint cyan
-//   near marginal -> longer, amber
-//   unsafe -> long, strong red
-// Rendered in the design frame (x forward, y right, z up) inside the same
-// scaled group as the vehicle, so millimetre sizes track the model.
+// Wind field overlay (M3 Phase 2). A continuously animated flow of air sweeping
+// past the model along the wind's travel direction. A single THREE.Points cloud
+// drifts downwind every frame and recycles points back to the upwind edge for a
+// seamless loop. How hard the wind is (severity = chosen speed / marginal limit)
+// drives the whole look:
+//   calm  -> nearly still, sparse, faint cyan
+//   near marginal -> faster, denser, amber
+//   unsafe -> fast, dense, strong red
+// Positions are advanced in place inside a preallocated Float32Array; nothing is
+// allocated per frame and no React state is touched while animating.
+//
+// Rendered in the design frame (x forward, y right, z up) inside the same scaled
+// group as the vehicle, centred on the model so points wash through and around
+// it rather than off-screen.
 
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-const UP = new THREE.Vector3(0, 1, 0);
+const COUNT = 380;
+const MIN_VISIBLE = Math.floor(COUNT * 0.28);
 
-const CALM = new THREE.Color("#7dd3fc"); // --accent-hi
+// Point size (screen-space, independent of the group scale) and its growth with
+// severity, kept modest so the field reads as haze rather than blobs.
+const SIZE_BASE = 0.1;
+const SIZE_GAIN = 0.08;
+
+const CALM = new THREE.Color("#38bdf8"); // --accent
 const WARN = new THREE.Color("#fbbf24"); // --warn
 const BAD = new THREE.Color("#f87171"); // --bad
 
-// Colour by verdict band so the field matches the numeric badge exactly:
-// cyan while stable, amber once marginal, deepening to red past the limit.
-// `recRatio` is recommended/marginal, i.e. where the verdict flips to marginal.
-function windColor(sev: number, recRatio: number): THREE.Color {
-  if (sev <= recRatio) return CALM.clone();
-  if (sev <= 1) return WARN.clone();
-  return WARN.clone().lerp(BAD, Math.min(1, (sev - 1) / 0.4));
+// Mutates `out` in place. Cyan while calm, warming to full amber by the marginal
+// limit (severity 1), then to red past it. `recRatio` (recommended / marginal)
+// marks where the numeric verdict leaves the stable band, so the colour warms in
+// step with the badge in the wind panel.
+function flowColor(out: THREE.Color, sev: number, recRatio: number): void {
+  const amberAt = Math.min(Math.max(recRatio, 0.35), 0.95);
+  if (sev <= amberAt) {
+    const t = amberAt > 0 ? sev / amberAt : 1;
+    out.copy(CALM).lerp(WARN, 0.35 * t);
+  } else if (sev <= 1) {
+    const t = (sev - amberAt) / Math.max(1 - amberAt, 0.001);
+    out.copy(CALM).lerp(WARN, 0.35 + 0.65 * t);
+  } else {
+    out.copy(WARN).lerp(BAD, Math.min((sev - 1) / 0.3, 1));
+  }
 }
 
-function Streamline({
-  center,
-  euler,
-  length,
-  radius,
-  color,
-  opacity,
-}: {
-  center: [number, number, number];
-  euler: [number, number, number];
-  length: number;
-  radius: number;
-  color: THREE.Color;
-  opacity: number;
-}) {
-  const shaft = length * 0.74;
-  const head = length * 0.26;
-  return (
-    <group position={center} rotation={euler}>
-      <mesh position={[0, shaft / 2 - length / 2, 0]}>
-        <cylinderGeometry args={[radius, radius, shaft, 8]} />
-        <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, shaft + head / 2 - length / 2, 0]}>
-        <coneGeometry args={[radius * 2.6, head, 12]} />
-        <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
-      </mesh>
-    </group>
-  );
+// Soft round sprite (white, so the material colour tints it) built once so the
+// points render as gentle motes instead of hard squares.
+function makeSprite(): THREE.CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.35, "rgba(255,255,255,0.85)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Per-point layout, fixed once per model size. `along` is the mutable phase down
+// the flow axis; `across` / `vert` are the fixed lateral and vertical offsets.
+interface Field {
+  positions: Float32Array;
+  along: Float32Array;
+  across: Float32Array;
+  vert: Float32Array;
+  jitter: Float32Array;
+  L: number;
+}
+
+function buildField(extent: number): Field {
+  const L = extent * 1.35; // half-span along the flow (down/upwind reach)
+  const W = extent * 1.05; // half-span across the flow
+  const zMin = -extent * 0.55;
+  const zMax = extent * 0.8;
+  const positions = new Float32Array(COUNT * 3);
+  const along = new Float32Array(COUNT);
+  const across = new Float32Array(COUNT);
+  const vert = new Float32Array(COUNT);
+  const jitter = new Float32Array(COUNT);
+  for (let i = 0; i < COUNT; i++) {
+    const a = (Math.random() * 2 - 1) * L;
+    const u = (Math.random() * 2 - 1) * W;
+    const w = zMin + Math.random() * (zMax - zMin);
+    along[i] = a;
+    across[i] = u;
+    vert[i] = w;
+    jitter[i] = 0.7 + Math.random() * 0.6;
+    // Seed with a +x flow so the first painted frame is already laid out.
+    positions[i * 3] = a;
+    positions[i * 3 + 1] = u;
+    positions[i * 3 + 2] = w;
+  }
+  return { positions, along, across, vert, jitter, L };
 }
 
 export function WindField({
   flowDir,
-  severity,
-  recRatio,
+  center,
+  windSpeedMs,
+  marginalMs,
+  recommendedMs,
   extent,
 }: {
-  flowDir: THREE.Vector3;
-  severity: number;
-  recRatio: number;
+  flowDir: THREE.Vector3; // horizontal unit vector the wind travels along
+  center: [number, number, number]; // model centre in the design frame
+  windSpeedMs: number;
+  marginalMs: number;
+  recommendedMs: number;
   extent: number;
 }) {
-  // Calm air: nothing to draw.
-  if (severity < 0.02 || extent <= 0) return null;
+  const pointsRef = useRef<THREE.Points>(null);
+  const matRef = useRef<THREE.PointsMaterial>(null);
 
-  const flow = flowDir.clone().setZ(0).normalize();
-  if (flow.lengthSq() === 0) return null;
-  const euler: [number, number, number] = (() => {
-    const q = new THREE.Quaternion().setFromUnitVectors(UP, flow);
-    const e = new THREE.Euler().setFromQuaternion(q);
-    return [e.x, e.y, e.z];
-  })();
+  const sprite = useMemo(makeSprite, []);
+  const field = useMemo(() => buildField(Math.max(extent, 0.001)), [extent]);
 
-  // Horizontal axis perpendicular to the flow, to lay lanes side by side.
-  const perp = new THREE.Vector3(-flow.y, flow.x, 0).normalize();
+  useEffect(() => () => sprite.dispose(), [sprite]);
 
-  const color = windColor(severity, recRatio);
-  const sev = Math.min(severity, 1.3);
-  const length = extent * (0.16 + 0.42 * sev);
-  const radius = Math.max(length * 0.05, extent * 0.008);
-  const opacity = 0.12 + 0.6 * sev;
+  useFrame((_state, delta) => {
+    const pts = pointsRef.current;
+    const mat = matRef.current;
+    if (!pts || !mat) return;
 
-  const lanes = [-1, -0.5, 0, 0.5, 1];
-  const stations = [-0.85, 0.05, 0.95];
-  const heights = [-0.18 * extent, 0.32 * extent];
+    // Flow direction as a normalised horizontal basis (f along, p across).
+    let fx = flowDir.x;
+    let fy = flowDir.y;
+    const len = Math.hypot(fx, fy);
+    if (len < 1e-6 || extent <= 0) {
+      pts.visible = false;
+      return;
+    }
+    fx /= len;
+    fy /= len;
+    const px = -fy;
+    const py = fx;
 
-  const arrows: {
-    key: string;
-    center: [number, number, number];
-  }[] = [];
-  heights.forEach((h, hi) => {
-    lanes.forEach((lo, li) => {
-      stations.forEach((so, si) => {
-        const px = perp.x * lo * extent + flow.x * so * extent;
-        const py = perp.y * lo * extent + flow.y * so * extent;
-        arrows.push({
-          key: `${hi}-${li}-${si}`,
-          center: [px, py, h],
-        });
-      });
-    });
+    const sev = Math.min(Math.max(windSpeedMs / Math.max(marginalMs, 0.001), 0), 1.3);
+    if (sev < 0.03) {
+      // Calm air: nothing worth drawing.
+      pts.visible = false;
+      return;
+    }
+    pts.visible = true;
+
+    const { positions, along, across, vert, jitter, L } = field;
+    const span = 2 * L;
+    const d = Math.min(delta, 0.05);
+    const speed = extent * (0.35 + 1.25 * sev); // design-mm per second along flow
+
+    for (let i = 0; i < COUNT; i++) {
+      // Advance the phase and wrap it back into [-L, L) for a seamless loop.
+      let a = along[i] + speed * jitter[i] * d + L;
+      a %= span;
+      if (a < 0) a += span;
+      a -= L;
+      along[i] = a;
+      const u = across[i];
+      positions[i * 3] = fx * a + px * u;
+      positions[i * 3 + 1] = fy * a + py * u;
+      positions[i * 3 + 2] = vert[i];
+    }
+    const posAttr = pts.geometry.getAttribute("position") as THREE.BufferAttribute;
+    posAttr.needsUpdate = true;
+
+    // More points and more opacity as it gets rougher; more visible past marginal.
+    const visible = Math.floor(COUNT * (0.3 + (0.7 * Math.min(sev, 1.3)) / 1.3));
+    pts.geometry.setDrawRange(0, Math.max(MIN_VISIBLE, Math.min(visible, COUNT)));
+
+    flowColor(mat.color, sev, recommendedMs / Math.max(marginalMs, 0.001));
+    mat.opacity = 0.14 + 0.5 * Math.min(sev, 1) + 0.14 * Math.max(sev - 1, 0);
+    mat.size = SIZE_BASE + SIZE_GAIN * sev;
   });
 
   return (
-    <group>
-      {arrows.map((a) => (
-        <Streamline
-          key={a.key}
-          center={a.center}
-          euler={euler}
-          length={length}
-          radius={radius}
-          color={color}
-          opacity={opacity}
+    <group position={center}>
+      <points ref={pointsRef} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            count={COUNT}
+            array={field.positions}
+            itemSize={3}
+          />
+        </bufferGeometry>
+        <pointsMaterial
+          ref={matRef}
+          map={sprite}
+          color={CALM}
+          transparent
+          opacity={0.2}
+          size={SIZE_BASE}
+          sizeAttenuation
+          depthWrite={false}
+          toneMapped={false}
         />
-      ))}
+      </points>
     </group>
   );
 }
