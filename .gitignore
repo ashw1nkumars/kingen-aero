@@ -1,0 +1,38 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ── Node / frontend ─────────────────────────────────────
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# ── Env / secrets (never commit real keys) ──────────────
+.env
+.env.local
+.env.*.local
+
+# ── Runtime data / generated exports ────────────────────
+/data/
+backend/data/
+exports/
+
+# ── Demo capture scratch (final gif/mp4 is committed) ───
+demo/raw/
+demo/frames/
+playwright-report/
+test-results/
+.playwright-mcp/
+
+# ── Tooling / OS ────────────────────────────────────────
+.workspaces/
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

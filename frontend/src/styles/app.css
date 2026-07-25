@@ -1,0 +1,237 @@
+/* Kingen Aero - minimal, technical, dark-first.
+ * Near-black charcoal, monochromatic, one functional accent (aero cyan).
+ * Strong type hierarchy, generous whitespace, restrained motion. The calm
+ * neutral shell lets the 3D canvas + data take center stage. */
+
+:root {
+  --bg: #0a0b0d;
+  --bg-2: #0e1013;
+  --surface: #14171c;
+  --surface-2: #191d24;
+  --border: #23282f;
+  --border-hi: #303743;
+  --text: #f2f4f7;
+  --muted: #9aa3ad;
+  --faint: #5f6873;
+
+  --accent: #38bdf8;
+  --accent-hi: #7dd3fc;
+  --accent-dim: rgba(56, 189, 248, 0.14);
+  --accent-glow: rgba(56, 189, 248, 0.28);
+
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+
+  --sans: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --maxw: 1180px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  background-image:
+    radial-gradient(1100px 640px at 82% -8%, rgba(56, 189, 248, 0.09), transparent 60%),
+    radial-gradient(900px 560px at 6% 4%, rgba(120, 130, 160, 0.06), transparent 55%);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+a:hover {
+  color: var(--accent-hi);
+}
+
+.shell {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* ── Top bar ─────────────────────────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 28px;
+  max-width: var(--maxw);
+  margin: 0 auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.brand .mark {
+  width: 26px;
+  height: 26px;
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* ── Hero ────────────────────────────────────────────────────────────────── */
+.hero {
+  padding: 88px 0 56px;
+}
+.hero h1 {
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  max-width: 16ch;
+}
+.hero h1 .accent {
+  color: var(--accent);
+}
+.hero p.lede {
+  color: var(--muted);
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  max-width: 60ch;
+  margin: 26px 0 0;
+}
+
+/* ── Cards ───────────────────────────────────────────────────────────────── */
+.card {
+  background: linear-gradient(180deg, var(--surface), var(--bg-2));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+.card h2 {
+  font-size: 1.05rem;
+}
+.card .label::before {
+  content: "// ";
+  color: var(--accent);
+}
+.label {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* ── Status pill ─────────────────────────────────────────────────────────── */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.dot.ok {
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok);
+}
+.dot.bad {
+  background: var(--bad);
+  box-shadow: 0 0 10px var(--bad);
+}
+.dot.pending {
+  background: var(--warn);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* ── Milestone grid ──────────────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 40px;
+}
+.tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  background: var(--surface);
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+.tile:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-2px);
+}
+.tile .num {
+  font-family: var(--mono);
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+.tile h3 {
+  font-size: 1rem;
+  margin: 8px 0 6px;
+}
+.tile p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+footer {
+  color: var(--faint);
+  font-size: 0.85rem;
+  padding: 64px 0 40px;
+  border-top: 1px solid var(--border);
+  margin-top: 72px;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
