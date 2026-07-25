@@ -108,6 +108,12 @@ self-hosted) or Anthropic:
 | `openrouter` | `OPENROUTER_API_KEY` | 100+ models via one key. |
 | `ollama` | - | Local, OpenAI-compatible; set `OLLAMA_BASE_URL`. |
 
+The optional **Design advisor** (in the analysis panel) is the only feature that
+uses the LLM: it turns the analytical results into plain-language feedback and
+suggestions. Everything else is analytical. For a fully local, free setup, point
+`ollama` (or the `openai` provider's base URL) at a model running on your own
+machine. Full details in [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).
+
 ## Configuration
 
 Copy [`.env.example`](.env.example) to `.env` and edit as needed - every value

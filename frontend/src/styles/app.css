@@ -1246,6 +1246,94 @@ select.select-input:focus {
     0 0 4px var(--bg);
 }
 
+/* ══ M4 LLM design advisor ════════════════════════════════════════════════════
+ * Advisor card at the top of the analysis rail: a provider badge, a request
+ * button with a spinner, and the returned feedback / explanation as plain
+ * text. All colours reuse the shared tokens (--accent / --faint / --bad). */
+.advisor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.advisor-badge {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.advisor-note {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--faint);
+}
+.advisor-btn {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  gap: 8px;
+}
+.advisor-btn:disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.advisor-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--border-hi);
+  border-top-color: var(--accent);
+  animation: advisor-spin 0.7s linear infinite;
+}
+@keyframes advisor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.advisor-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--bad);
+}
+.advisor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 11px 12px;
+}
+.advisor-text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.advisor-text.muted {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.advisor-sublabel {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.advisor-provenance {
+  align-self: flex-end;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  color: var(--faint);
+}
+
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 1080px) {
   #root {

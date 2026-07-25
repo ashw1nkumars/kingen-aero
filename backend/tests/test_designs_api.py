@@ -105,6 +105,25 @@ async def test_full_analysis_endpoints(client):
     assert resp.status_code == 200  # empty in the test DB (seed runs in the app)
 
 
+async def test_providers_and_advice(client):
+    resp = await client.get("/api/providers")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["available"]["mock"] is True
+    assert body["resolved"]
+
+    resp = await client.post("/api/designs", json={"name": "Q", "vehicle_type": "drone"})
+    design = resp.json()
+    resp = await client.post(
+        "/api/analysis/advice",
+        json={"vehicle_type": "drone", "params": design["params"], "spec": {}},
+    )
+    assert resp.status_code == 200, resp.text
+    advice = resp.json()
+    assert advice["provider"] == "mock"
+    assert advice["feedback"]
+
+
 async def test_specification_upsert(client):
     resp = await client.post("/api/designs", json={"name": "Plane", "vehicle_type": "plane"})
     did = resp.json()["id"]
