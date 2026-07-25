@@ -11,6 +11,7 @@ import { create } from "zustand";
 
 import { api } from "../api/client";
 import type {
+  Advice,
   AnalysisFull,
   Component,
   Design,
@@ -18,6 +19,7 @@ import type {
   DesignSummary,
   Geometry,
   MaterialOut,
+  ProvidersInfo,
   SpecInput,
   VehicleType,
 } from "../schemas/types";
@@ -53,6 +55,15 @@ interface DesignState {
   windSpeedMs: number;
   windDirDeg: number;
 
+  // M4 LLM design advisor. `providers` describes the configured backend
+  // (fetched once, cached). `advice` holds the latest qualitative feedback;
+  // it is cleared whenever a different design opens so stale advice never
+  // shows for the wrong design.
+  providers: ProvidersInfo | null;
+  advice: Advice | null;
+  adviceLoading: boolean;
+  adviceError: string | null;
+
   refreshList: () => Promise<void>;
   newDesign: (type: VehicleType) => Promise<void>;
   openDesign: (id: number) => Promise<void>;
@@ -64,6 +75,8 @@ interface DesignState {
   setMaterialName: (name: string | null) => void;
   setWindSpeedMs: (value: number) => void;
   setWindDirDeg: (value: number) => void;
+  loadProviders: () => Promise<void>;
+  requestAdvice: () => Promise<void>;
   deleteCurrent: () => Promise<void>;
 }
 
@@ -81,6 +94,9 @@ let analysisGeneration = 0;
 // recommended wind) from the first envelope, then stays under user control
 // across later debounced recomputes.
 let windInitialized = false;
+// Guards the one-shot providers fetch so overlapping design loads never fire
+// duplicate requests. Reset on failure so a later load can retry.
+let providersRequested = false;
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : "request failed";
@@ -224,7 +240,14 @@ export const useDesignStore = create<DesignState>((set, get) => {
       materialName: null,
       status: "loading",
       error: null,
+      // Drop any advice from the previously open design.
+      advice: null,
+      adviceLoading: false,
+      adviceError: null,
     });
+    // One-shot, cached, non-blocking: a providers failure must not break the
+    // design load, so fetch it independently of the analysis path.
+    void get().loadProviders();
     try {
       // Build inputs: fall back to defaults when none are stored yet.
       const specOut = await api.getSpecification(design.id);
@@ -266,6 +289,10 @@ export const useDesignStore = create<DesignState>((set, get) => {
     error: null,
     windSpeedMs: 0,
     windDirDeg: 0,
+    providers: null,
+    advice: null,
+    adviceLoading: false,
+    adviceError: null,
 
     refreshList: async () => {
       try {
@@ -355,6 +382,38 @@ export const useDesignStore = create<DesignState>((set, get) => {
       set({ windDirDeg: deg });
     },
 
+    // One-shot fetch of the configured LLM backend, cached for the session.
+    // Idempotent: a module-level guard dedupes overlapping calls, and it never
+    // sets an error status (the advisor badge simply stays hidden on failure).
+    loadProviders: async () => {
+      if (providersRequested || get().providers !== null) return;
+      providersRequested = true;
+      try {
+        const providers = await api.getProviders();
+        set({ providers });
+      } catch {
+        // Allow a later design load to retry; leave the badge unrendered.
+        providersRequested = false;
+      }
+    },
+
+    // POST the current design to the advice endpoint. A currentId snapshot
+    // guards against a slow response from a previous design landing after the
+    // user has switched away.
+    requestAdvice: async () => {
+      const { vehicleType, params, spec, currentId } = get();
+      if (!vehicleType || !params) return;
+      set({ adviceLoading: true, adviceError: null });
+      try {
+        const advice = await api.getAdvice(vehicleType, params, spec);
+        if (get().currentId !== currentId) return;
+        set({ advice, adviceLoading: false });
+      } catch (err) {
+        if (get().currentId !== currentId) return;
+        set({ adviceError: errMsg(err), adviceLoading: false });
+      }
+    },
+
     deleteCurrent: async () => {
       const { currentId } = get();
       if (currentId === null) return;
@@ -373,6 +432,9 @@ export const useDesignStore = create<DesignState>((set, get) => {
           status: "idle",
           windSpeedMs: 0,
           windDirDeg: 0,
+          advice: null,
+          adviceLoading: false,
+          adviceError: null,
         });
         await get().refreshList();
         const remaining = get().designs;

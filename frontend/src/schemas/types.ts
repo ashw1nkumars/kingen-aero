@@ -212,3 +212,20 @@ export interface SpecificationOut {
   design_id: number;
   data: SpecInput;
 }
+
+// ── M4: LLM design advisor + provider info ───────────────────────────────────
+// GET /providers reports which LLM backend is configured. It never contains
+// keys; `available` maps provider name -> whether it is usable in this build.
+export interface ProvidersInfo {
+  active: string;
+  resolved: string;
+  available: Record<string, boolean>;
+}
+
+// POST /analysis/advice returns qualitative feedback on the current design.
+// `feedback` / `explanation` are plain text (render as text, not HTML).
+export interface Advice {
+  provider: string;
+  feedback: string;
+  explanation: string;
+}

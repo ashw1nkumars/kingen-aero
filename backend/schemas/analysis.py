@@ -130,6 +130,18 @@ class AnalysisRequest(BaseModel):
     material_name: str | None = None
 
 
+class AdviceRequest(BaseModel):
+    vehicle_type: VehicleType
+    params: DesignParams
+    spec: SpecificationInput = Field(default_factory=SpecificationInput)
+
+
+class AdviceOut(BaseModel):
+    provider: str
+    feedback: str
+    explanation: str
+
+
 class AnalysisFull(BaseModel):
     weight_balance: WeightBalance
     aerodynamics: Aerodynamics

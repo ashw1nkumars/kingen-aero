@@ -2,11 +2,13 @@
 // works behind the nginx proxy (prod) and the Vite dev proxy (dev).
 
 import type {
+  Advice,
   AnalysisFull,
   Design,
   DesignParams,
   DesignSummary,
   MaterialOut,
+  ProvidersInfo,
   SpecificationOut,
   SpecInput,
   VehicleType,
@@ -104,6 +106,15 @@ export const api = {
       spec,
       material_name: material_name ?? null,
     }),
+
+  // M4: which LLM backend is configured (never returns keys). Cached once by
+  // the store; safe to call before any design is open.
+  getProviders: () => get<ProvidersInfo>("/providers"),
+
+  // M4: qualitative LLM feedback on the current design. May take a few seconds
+  // when a live provider is configured; deterministic offline mock by default.
+  getAdvice: (vehicle_type: VehicleType, params: DesignParams, spec: SpecInput) =>
+    post<Advice>("/analysis/advice", { vehicle_type, params, spec }),
 
   // Returns null when no specification is stored yet (backend 404).
   getSpecification: async (id: number): Promise<SpecificationOut | null> => {
