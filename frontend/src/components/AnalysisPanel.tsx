@@ -12,6 +12,7 @@ import type {
   Stability,
 } from "../schemas/types";
 import { useDesignStore } from "../store/design";
+import { WindPanel } from "./WindPanel";
 
 type Tone = "ok" | "warn" | "bad";
 
@@ -353,6 +354,7 @@ export function AnalysisPanel() {
         <div className="analysis-body">
           <WeightBalanceSection analysis={analysis} />
           <AeroSection analysis={analysis} />
+          <WindPanel wind={analysis.wind} />
           <MaterialsSection analysis={analysis} />
           <PrintSection analysis={analysis} />
           <CostSection analysis={analysis} />

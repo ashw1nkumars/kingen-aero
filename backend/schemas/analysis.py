@@ -101,6 +101,28 @@ class CostEstimate(BaseModel):
     note: str
 
 
+class WindLimit(BaseModel):
+    label: str
+    value_ms: float  # m/s
+    value_kmh: float
+    hint: str = ""
+
+
+class WindCondition(BaseModel):
+    situation: str
+    verdict: str  # ok | caution | risk
+
+
+class WindEnvelope(BaseModel):
+    vehicle_type: VehicleType
+    recommended_max_wind_ms: float
+    marginal_max_wind_ms: float
+    summary: str
+    limits: list[WindLimit] = []
+    conditions: list[WindCondition] = []
+    notes: list[str] = []
+
+
 class AnalysisRequest(BaseModel):
     vehicle_type: VehicleType
     params: DesignParams
@@ -111,6 +133,7 @@ class AnalysisRequest(BaseModel):
 class AnalysisFull(BaseModel):
     weight_balance: WeightBalance
     aerodynamics: Aerodynamics
+    wind: WindEnvelope | None = None
     weaknesses: list[str] = []
     materials: list[MaterialScore] = []
     recommended_material: MaterialOut | None = None

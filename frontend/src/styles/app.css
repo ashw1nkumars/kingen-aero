@@ -1030,6 +1030,222 @@ select.select-input:focus {
   max-width: 34ch;
 }
 
+/* ══ M3 wind envelope + live simulation ═══════════════════════════════════════
+ * Headline gauges, the interactive wind controls (speed slider + compass), the
+ * verdict badge, and the conditions list. All colours reuse the shared tokens. */
+
+/* ── Non-pulsing amber dot for caution conditions ────────────────────────── */
+.dot.warn {
+  background: var(--warn);
+  box-shadow: 0 0 10px var(--warn);
+}
+
+/* ── Headline gauges ─────────────────────────────────────────────────────── */
+.wind-gauges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wind-gauge {
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 10px 12px;
+}
+.wind-gauge.tone-ok {
+  border-left-color: var(--ok);
+}
+.wind-gauge.tone-warn {
+  border-left-color: var(--warn);
+}
+.wind-gauge-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 5px;
+}
+.wind-gauge-value {
+  font-family: var(--sans);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.wind-gauge-unit {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.wind-gauge-sub {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+  margin-top: 2px;
+}
+
+/* ── Live simulation controls ────────────────────────────────────────────── */
+.wind-sim {
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wind-sim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wind-sim-head .mini-label {
+  margin-bottom: 0;
+}
+.wind-sim-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: start;
+}
+.wind-speed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.wind-speed .field-label {
+  font-size: 0.8rem;
+}
+.wind-scale {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wind-dir {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.wind-dir-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 116px;
+}
+.wind-dir-controls input[type="range"] {
+  width: 100%;
+}
+.wind-presets {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+}
+.wind-presets .chip {
+  padding: 5px 4px;
+  font-size: 0.66rem;
+}
+.chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* ── Compass dial ────────────────────────────────────────────────────────── */
+.wind-compass {
+  display: block;
+}
+.wc-ring {
+  fill: var(--bg);
+  stroke: var(--border-hi);
+  stroke-width: 1.5;
+}
+.wc-tick {
+  stroke: var(--border-hi);
+  stroke-width: 1.5;
+}
+.wc-nose {
+  fill: var(--muted);
+}
+.wc-arrow {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.wc-arrow-head {
+  fill: var(--accent);
+}
+.wc-center {
+  fill: var(--faint);
+}
+
+/* ── Verdict explanation + tone text helpers ─────────────────────────────── */
+.wind-verdict-detail {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.tone-ok {
+  color: var(--ok);
+}
+.tone-warn {
+  color: var(--warn);
+}
+.tone-bad {
+  color: var(--bad);
+}
+
+/* ── Limits table m/s subtext ────────────────────────────────────────────── */
+.mt-value .mt-sub {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--faint);
+  font-weight: 400;
+  margin-top: 1px;
+}
+
+/* ── Conditions list ─────────────────────────────────────────────────────── */
+.wind-conditions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.wind-conditions li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wind-cond-text {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ── 3D force-vector labels (drei Html overlay) ──────────────────────────── */
+.force-label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  text-shadow:
+    0 0 4px var(--bg),
+    0 0 4px var(--bg);
+}
+
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 1080px) {
   #root {

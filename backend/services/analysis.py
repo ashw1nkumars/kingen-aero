@@ -12,6 +12,7 @@ from helpers.materials import score_materials
 from helpers.printing import recommend_settings
 from helpers.weaknesses import analyze_weaknesses
 from helpers.weight import compute_weight_balance
+from helpers.wind import compute_wind_envelope
 from schemas.analysis import AnalysisFull, MaterialOut
 from schemas.common import VehicleType
 from schemas.design import DesignParams
@@ -28,6 +29,9 @@ def build_full_analysis(
 ) -> AnalysisFull:
     wb = compute_weight_balance(vehicle_type, params.geometry, params.components)
     aero = compute_aerodynamics(vehicle_type, params.geometry, wb.total_mass_g, spec)
+    wind = compute_wind_envelope(
+        vehicle_type, params.geometry, wb.total_mass_g, spec, wb.stability.value
+    )
     weaknesses = analyze_weaknesses(vehicle_type, params.geometry, wb)
 
     scores = score_materials(materials, spec.use_case)
@@ -48,6 +52,7 @@ def build_full_analysis(
     return AnalysisFull(
         weight_balance=wb,
         aerodynamics=aero,
+        wind=wind,
         weaknesses=weaknesses,
         materials=scores,
         recommended_material=recommended,
