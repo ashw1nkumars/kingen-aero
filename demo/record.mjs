@@ -24,41 +24,47 @@ async function clickButton(page, name, timeout = 4000) {
   }
 }
 
-async function orbit(page, seconds = 2.2) {
-  const canvas = page.locator("canvas").first();
-  const box = await canvas.boundingBox();
-  if (!box) return;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+// Orbit the model by dispatching pointer events on the canvas (drei
+// OrbitControls listens to these), producing smooth rotation in the capture.
+async function orbit(page, seconds = 2.4) {
   const steps = Math.round((SHORT ? 1.0 : seconds) * 30);
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const dx = Math.sin(t * Math.PI * 1.5) * box.width * 0.22;
-    const dy = Math.sin(t * Math.PI) * box.height * 0.08;
-    await page.mouse.move(cx + dx, cy - dy);
-    await page.waitForTimeout(16);
-  }
-  await page.mouse.up();
+  await page.evaluate(async (n) => {
+    const el = document.querySelector("canvas");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    const ev = (t, x, y) =>
+      el.dispatchEvent(
+        new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1, button: 0, buttons: 1 }),
+      );
+    ev("pointerdown", cx, cy);
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const dx = Math.sin(t * Math.PI * 1.4) * r.width * 0.24;
+      const dy = Math.sin(t * Math.PI) * r.height * 0.06;
+      ev("pointermove", cx + dx, cy - dy);
+      await new Promise((res) => setTimeout(res, 16));
+    }
+    ev("pointerup", cx, cy);
+  }, steps);
 }
 
-async function scrollAnalysis(page, fraction) {
-  await page.evaluate((f) => {
-    const el = [...document.querySelectorAll("*")].find(
-      (e) => e.scrollHeight > e.clientHeight + 50 && e.clientHeight > 300 && e.getBoundingClientRect().left > 700,
-    );
-    if (el) el.scrollTop = Math.round(el.scrollHeight * f);
-  }, fraction);
+async function openDesign(page, name) {
+  try {
+    await page.getByRole("button", { name: new RegExp(name, "i") }).first().click({ timeout: 3000 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function setWind(page, fraction) {
-  // Find the range input inside the section mentioning "Wind" and set it (React-safe).
   await page.evaluate((frac) => {
     const ranges = [...document.querySelectorAll('input[type="range"]')];
     const windRange = ranges.find((r) => {
       let n = r;
-      for (let i = 0; i < 6 && n; i++, n = n.parentElement) {
+      for (let i = 0; i < 8 && n; i++, n = n.parentElement) {
         if (/wind/i.test(n.textContent || "")) return true;
       }
       return false;
@@ -85,62 +91,60 @@ async function run() {
   const page = await ctx.newPage();
   page.on("download", (d) => d.saveAs(`${OUT}/export-${Date.now()}.stl`).catch(() => {}));
 
-  // Landing (if present) then editor.
+  // Landing, then into the editor.
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" }).catch(() => {});
   await sleep(page, 2800);
-  // The landing CTA is a router link (anchor), not a button.
-  let launched = false;
   try {
     await page.getByRole("link", { name: /launch the editor/i }).first().click({ timeout: 1500 });
-    launched = true;
   } catch {
-    launched = false;
-  }
-  if (!launched) {
     await page.goto(`${BASE}/editor`, { waitUntil: "networkidle" }).catch(() => {});
   }
   await sleep(page, 1400);
 
-  for (const vt of ["Drone", "Plane", "Rocket"]) {
-    await clickButton(page, new RegExp(`^${vt}$`, "i"));
-    await sleep(page, 1400);
-    await orbit(page, 2.4);
+  // Uploaded real models render as their actual mesh (skipped gracefully if a
+  // fresh database has none of them).
+  for (const model of ["F-22 Raptor", "Star Wars X-Wing"]) {
+    if (await openDesign(page, model)) {
+      await sleep(page, 1600);
+      await orbit(page, 2.6);
+    }
     if (SHORT) break;
   }
 
-  // Analysis + wind sweep on the last vehicle.
-  await scrollAnalysis(page, 0.28);
+  // A fresh parametric drone, tuned live.
+  await clickButton(page, /^drone$/i);
+  await sleep(page, 1400);
+  await orbit(page, 2.2);
+
+  // Open every analysis module, then sweep the wind so the animated flow field
+  // and the model response ramp up.
+  await clickButton(page, /expand all/i, 1500);
   await sleep(page, 1200);
-  await setWind(page, 0.9);
-  await sleep(page, 1600);
-  await setWind(page, 0.4);
+  await setWind(page, 0.92);
+  await sleep(page, 1700);
+  await setWind(page, 0.45);
   await sleep(page, 800);
 
   if (!SHORT) {
-    // Design advisor (live LLM).
-    await scrollAnalysis(page, 0.0);
+    // LLM design advisor (live).
     await clickButton(page, /get advice|refresh advice/i);
     await page
       .waitForFunction(
-        () => {
-          const c = [...document.querySelectorAll("section,div")].find(
-            (n) => /design advisor/i.test(n.textContent || "") && (n.textContent || "").length > 260,
-          );
-          return !!c;
-        },
+        () =>
+          [...document.querySelectorAll("section,div,p")].some(
+            (n) => /via (openai|anthropic|mock|ollama|openrouter)/i.test(n.textContent || ""),
+          ),
         { timeout: 12000 },
       )
       .catch(() => {});
     await sleep(page, 2600);
 
     // Export a print-ready file.
-    await scrollAnalysis(page, 1.0);
-    await sleep(page, 600);
     await clickButton(page, /export stl/i);
     await sleep(page, 1200);
   }
 
-  await ctx.close(); // flushes the video file
+  await ctx.close();
   await browser.close();
 }
 
