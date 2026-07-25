@@ -11,12 +11,12 @@ from typing import Any
 
 from helpers.aerodynamics import compute_aerodynamics
 from helpers.weaknesses import analyze_weaknesses
-from helpers.weight import compute_weight_balance
+from helpers.weight import compute_weight_balance, upload_stability
 from helpers.wind import compute_wind_envelope
 from schemas.common import VehicleType
 from schemas.design import DesignParams
 from schemas.specification import SpecificationInput
-from services.providers import get_provider
+from services.providers import get_provider, get_provider_by_name
 from services.providers.prompts import explain_prompt, feedback_prompt
 
 
@@ -24,6 +24,8 @@ def _analysis_summary(
     vehicle_type: VehicleType, params: DesignParams, spec: SpecificationInput
 ) -> dict[str, Any]:
     wb = compute_weight_balance(vehicle_type, params.geometry, params.components)
+    if params.source == "upload" and params.mesh is not None:
+        wb.stability = upload_stability(wb.cg_mm, params.mesh.bbox_mm)
     aero = compute_aerodynamics(vehicle_type, params.geometry, wb.total_mass_g, spec)
     wind = compute_wind_envelope(
         vehicle_type, params.geometry, wb.total_mass_g, spec, wb.stability.value
@@ -51,10 +53,13 @@ def _analysis_summary(
 
 
 def build_advice(
-    vehicle_type: VehicleType, params: DesignParams, spec: SpecificationInput
+    vehicle_type: VehicleType,
+    params: DesignParams,
+    spec: SpecificationInput,
+    provider_name: str | None = None,
 ) -> dict[str, str]:
     summary = _analysis_summary(vehicle_type, params, spec)
-    provider = get_provider()
+    provider = get_provider_by_name(provider_name) if provider_name else get_provider()
     try:
         sys_f, usr_f = feedback_prompt(summary)
         sys_e, usr_e = explain_prompt(summary)

@@ -1,0 +1,107 @@
+[
+  {
+    "id": 15,
+    "name": "MFR 3-inch FPV race drone",
+    "type": "drone",
+    "mass_g": 250,
+    "stability": "cg_offset_pct=24.7 (slightly off)",
+    "aero_summary": "1.5:1 thrust-to-weight, ~27 min hover.",
+    "wind": "30.1 m/s recommended",
+    "mesh": {
+      "filename": "bottom-motor-damper.stl",
+      "faces": 45000,
+      "bbox_mm": [
+        117.4,
+        121.3,
+        59.8
+      ],
+      "surface_area_cm2": 470.7,
+      "volume_cm3": 50.8,
+      "watertight": true
+    }
+  },
+  {
+    "id": 16,
+    "name": "Dragonfly FPV drone",
+    "type": "drone",
+    "mass_g": 520,
+    "stability": "cg_offset_pct=8.7 (balanced)",
+    "aero_summary": "1.7:1 thrust-to-weight, ~14 min hover.",
+    "wind": "34 m/s recommended",
+    "mesh": {
+      "filename": "3mm-antenna-mount.stl",
+      "faces": 45000,
+      "bbox_mm": [
+        213.1,
+        49.2,
+        217.1
+      ],
+      "surface_area_cm2": 1525,
+      "volume_cm3": 242.6,
+      "watertight": true
+    }
+  },
+  {
+    "id": 17,
+    "name": "F-22 Raptor",
+    "type": "plane",
+    "mass_g": 1200,
+    "stability": "cg_offset_pct=29.4 (slightly off)",
+    "aero_summary": "AR 3.0 wing, stalls at 142 km/h, glides at L/D 7.",
+    "wind": "24.2 m/s recommended",
+    "mesh": {
+      "filename": "Lockheed_Martin_F-22_Raptor_export.stl",
+      "faces": 99828,
+      "bbox_mm": [
+        266.3,
+        112.3,
+        175.3
+      ],
+      "surface_area_cm2": 928.1,
+      "volume_cm3": null,
+      "watertight": false
+    }
+  },
+  {
+    "id": 18,
+    "name": "Star Wars X-Wing",
+    "type": "plane",
+    "mass_g": 800,
+    "stability": "cg_offset_pct=33.9 (unbalanced)",
+    "aero_summary": "AR 3.5 wing, stalls at 67 km/h, glides at L/D 8.",
+    "wind": "10.9 m/s recommended",
+    "mesh": {
+      "filename": "axis.stl",
+      "faces": 45000,
+      "bbox_mm": [
+        329.2,
+        425.8,
+        132
+      ],
+      "surface_area_cm2": 1477.3,
+      "volume_cm3": null,
+      "watertight": false
+    }
+  },
+  {
+    "id": 19,
+    "name": "Afterburner variable nozzle",
+    "type": "rocket",
+    "mass_g": 150,
+    "stability": "cg_offset_pct=8.7 (balanced)",
+    "aero_summary": "10:1 launch thrust, rough apogee ~1130 m.",
+    "wind": "3.8 m/s recommended",
+    "mesh": {
+      "filename": "bearing_pin.stl",
+      "faces": 45000,
+      "bbox_mm": [
+        115.7,
+        136.6,
+        120.6
+      ],
+      "surface_area_cm2": 1060.4,
+      "volume_cm3": null,
+      "watertight": false
+    }
+  }
+]

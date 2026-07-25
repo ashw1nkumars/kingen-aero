@@ -5,13 +5,14 @@
 
 import { Grid, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { Suspense, useRef } from "react";
 import * as THREE from "three";
 
 import type { Geometry, VehicleType, WeightBalance, WindEnvelope } from "../schemas/types";
 import { DroneMesh } from "./meshes/DroneMesh";
 import { PlaneMesh } from "./meshes/PlaneMesh";
 import { RocketMesh } from "./meshes/RocketMesh";
+import { UploadedMesh } from "./meshes/UploadedMesh";
 import { CGMarker, OrientationAxes, ReferenceMarker } from "./overlays/CGMarker";
 import { ForceVectors } from "./overlays/ForceVectors";
 import { WindField } from "./overlays/WindField";
@@ -53,6 +54,31 @@ function computeFit(g: Geometry): Fit {
     scale: TARGET_WORLD_SIZE / maxDim,
     maxDim,
   };
+}
+
+// Fit for an uploaded mesh, driven by its bounding box (params.mesh.bbox_mm).
+// The box arrives either as [minx, miny, minz, maxx, maxy, maxz] or as extents
+// [sx, sy, sz]; both are handled. Recentring on the box midpoint (~origin, as
+// the mesh is centred server-side) shifts the CG marker and overlays by the
+// same amount, so they stay aligned, and scaling the largest span to the same
+// TARGET_WORLD_SIZE frames imports with the same fixed camera as parametrics.
+function computeUploadFit(bbox: number[]): Fit {
+  let center: [number, number, number] = [0, 0, 0];
+  let sx = 1;
+  let sy = 1;
+  let sz = 1;
+  if (bbox.length >= 6) {
+    sx = bbox[3] - bbox[0];
+    sy = bbox[4] - bbox[1];
+    sz = bbox[5] - bbox[2];
+    center = [(bbox[0] + bbox[3]) / 2, (bbox[1] + bbox[4]) / 2, (bbox[2] + bbox[5]) / 2];
+  } else if (bbox.length >= 3) {
+    sx = bbox[0];
+    sy = bbox[1];
+    sz = bbox[2];
+  }
+  const maxDim = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) || 1;
+  return { center, scale: TARGET_WORLD_SIZE / maxDim, maxDim };
 }
 
 function VehicleMesh({ geometry }: { geometry: Geometry }) {
@@ -144,31 +170,52 @@ export function Scene({
   windEnvelope,
   windSpeedMs,
   windDirDeg,
+  source = "parametric",
+  designId = null,
+  meshBbox = null,
 }: {
   geometry: Geometry;
   weightBalance: WeightBalance | null;
   windEnvelope?: WindEnvelope | null;
   windSpeedMs?: number;
   windDirDeg?: number;
+  source?: "parametric" | "upload";
+  designId?: number | null;
+  meshBbox?: number[] | null;
 }) {
-  const fit = computeFit(geometry);
+  // Uploaded designs render the actual mesh in place of the parametric vehicle;
+  // everything else in the scene (grid, lights, CG marker, wind field, force
+  // vectors, tilt) is shared. The fit comes from the mesh bounds when known.
+  const uploadId = source === "upload" ? designId : null;
+  const fit =
+    uploadId !== null && meshBbox ? computeUploadFit(meshBbox) : computeFit(geometry);
   const markerRadius = fit.maxDim * 0.02;
   const reference = weightBalance?.stability.reference_mm ?? null;
   const cg: [number, number, number] = weightBalance?.cg_mm ?? [0, 0, 0];
 
-  // Resolve the live-wind inputs once. Absent an envelope (or zero marginal),
-  // there is no simulation: the model sits neutral and no overlays render.
-  const marginal = windEnvelope?.marginal_max_wind_ms ?? 0;
+  // Wind direction is a compass bearing the wind blows FROM (0 deg = headwind):
+  // `fromDir` points toward the source, `flowDir` is where the air travels. Both
+  // are horizontal unit vectors in the design frame and depend only on the
+  // bearing, so they are always defined for the animated flow field.
+  const theta = THREE.MathUtils.degToRad(windDirDeg ?? 0);
+  const fromDir = new THREE.Vector3(Math.cos(theta), Math.sin(theta), 0);
+  const flowDir = fromDir.clone().negate();
+
+  // Marginal / recommended limits drive severity. Absent an envelope the flow
+  // field falls back to a sensible marginal so the wind speed still reads.
+  const marginalMs = windEnvelope?.marginal_max_wind_ms ?? 12;
+  const recommendedMs = windEnvelope?.recommended_max_wind_ms ?? marginalMs * 0.7;
+
+  // The model tilt and the force arrows only engage with a real envelope, so the
+  // vehicle sits neutral (and no force vectors show) until the analysis lands.
   let sim: WindSim | null = null;
-  if (windEnvelope && marginal > 0) {
-    const theta = THREE.MathUtils.degToRad(windDirDeg ?? 0);
-    const fromDir = new THREE.Vector3(Math.cos(theta), Math.sin(theta), 0);
+  if (windEnvelope && windEnvelope.marginal_max_wind_ms > 0) {
     sim = {
       type: geometry.kind,
       fromDir,
-      flowDir: fromDir.clone().negate(),
-      severity: (windSpeedMs ?? 0) / marginal,
-      recRatio: windEnvelope.recommended_max_wind_ms / marginal,
+      flowDir,
+      severity: (windSpeedMs ?? 0) / windEnvelope.marginal_max_wind_ms,
+      recRatio: windEnvelope.recommended_max_wind_ms / windEnvelope.marginal_max_wind_ms,
     };
   }
   const target = sim ? responseQuaternion(sim) : new THREE.Quaternion();
@@ -184,15 +231,23 @@ export function Scene({
     >
       <color attach="background" args={["#0a0b0d"]} />
 
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[8, 12, 6]} intensity={1.1} />
-      <directionalLight position={[-6, 4, -8]} intensity={0.4} color="#7dd3fc" />
-      <pointLight position={[0, 6, 0]} intensity={0.3} />
+      <ambientLight intensity={0.95} />
+      <hemisphereLight args={["#dce6ff", "#1a1e26", 0.9]} />
+      <directionalLight position={[8, 12, 6]} intensity={1.9} castShadow={false} />
+      <directionalLight position={[-8, 6, -6]} intensity={0.85} color="#bcd4ff" />
+      <directionalLight position={[0, 4, 14]} intensity={0.8} />
+      <pointLight position={[0, 7, 0]} intensity={0.45} />
 
       <group rotation={[-Math.PI / 2, 0, 0]} scale={fit.scale}>
         <group position={[-fit.center[0], -fit.center[1], -fit.center[2]]}>
           <WindResponse target={target} pivot={cg}>
-            <VehicleMesh geometry={geometry} />
+            {uploadId !== null ? (
+              <Suspense fallback={null}>
+                <UploadedMesh id={uploadId} />
+              </Suspense>
+            ) : (
+              <VehicleMesh geometry={geometry} />
+            )}
           </WindResponse>
           {weightBalance && (
             <CGMarker position={weightBalance.cg_mm} radius={markerRadius} />
@@ -200,23 +255,23 @@ export function Scene({
           {reference !== null && geometry.kind !== "drone" && (
             <ReferenceMarker x={reference} radius={markerRadius * 0.8} />
           )}
+          <WindField
+            flowDir={flowDir}
+            center={fit.center}
+            windSpeedMs={windSpeedMs ?? 0}
+            marginalMs={marginalMs}
+            recommendedMs={recommendedMs}
+            extent={fieldExtent}
+          />
           {sim && (
-            <>
-              <WindField
-                flowDir={sim.flowDir}
-                severity={sim.severity}
-                recRatio={sim.recRatio}
-                extent={fieldExtent}
-              />
-              <ForceVectors
-                vehicleType={sim.type}
-                cg={cg}
-                fromDir={sim.fromDir}
-                flowDir={sim.flowDir}
-                severity={sim.severity}
-                baseLength={forceLen}
-              />
-            </>
+            <ForceVectors
+              vehicleType={sim.type}
+              cg={cg}
+              fromDir={sim.fromDir}
+              flowDir={sim.flowDir}
+              severity={sim.severity}
+              baseLength={forceLen}
+            />
           )}
         </group>
       </group>

@@ -9,6 +9,7 @@ import { AnalysisPanel } from "../components/AnalysisPanel";
 import { ComponentsPanel } from "../components/ComponentsPanel";
 import { DesignSidebar } from "../components/DesignSidebar";
 import { GeometryPanel } from "../components/GeometryPanel";
+import { ImportedModelCard } from "../components/ImportedModelCard";
 import { SpecPanel } from "../components/SpecPanel";
 import type { VehicleType } from "../schemas/types";
 import { Scene } from "../three/Scene";
@@ -43,6 +44,9 @@ export function Editor() {
   const refreshList = useDesignStore((s) => s.refreshList);
   const openDesign = useDesignStore((s) => s.openDesign);
   const geometry = useDesignStore((s) => s.params?.geometry ?? null);
+  const source = useDesignStore((s) => s.params?.source ?? "parametric");
+  const meshBbox = useDesignStore((s) => s.params?.mesh?.bbox_mm ?? null);
+  const currentId = useDesignStore((s) => s.currentId);
   const weightBalance = useDesignStore((s) => s.analysis?.weight_balance ?? null);
   const windEnvelope = useDesignStore((s) => s.analysis?.wind ?? null);
   const windSpeedMs = useDesignStore((s) => s.windSpeedMs);
@@ -69,7 +73,7 @@ export function Editor() {
     <div className="editor">
       <aside className="col-left">
         <DesignSidebar />
-        <GeometryPanel />
+        {source === "upload" ? <ImportedModelCard /> : <GeometryPanel />}
         <SpecPanel />
         <ComponentsPanel />
       </aside>
@@ -82,6 +86,9 @@ export function Editor() {
             windEnvelope={windEnvelope}
             windSpeedMs={windSpeedMs}
             windDirDeg={windDirDeg}
+            source={source}
+            designId={currentId}
+            meshBbox={meshBbox}
           />
         ) : (
           <EmptyState />

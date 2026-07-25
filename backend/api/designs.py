@@ -1,13 +1,26 @@
-"""CRUD for designs."""
+"""CRUD for designs + 3D-model upload."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import get_settings
 from db.session import get_session
+from helpers.mesh_import import (
+    build_upload_params,
+    decimate,
+    load_and_merge,
+    mesh_meta,
+    to_glb,
+)
 from models import Design
+from schemas.common import VehicleType
 from schemas.design import DesignCreate, DesignOut, DesignSummary, DesignUpdate
 from schemas.specification import SpecificationInput
 from services.recommendation import build_base_model
@@ -15,11 +28,64 @@ from services.recommendation import build_base_model
 router = APIRouter(prefix="/api/designs", tags=["designs"])
 
 
+def _mesh_path(design_id: int) -> Path:
+    directory = Path(get_settings().mesh_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory / f"{design_id}.glb"
+
+
 async def get_or_404(session: AsyncSession, design_id: int) -> Design:
     design = await session.get(Design, design_id)
     if design is None:
         raise HTTPException(status_code=404, detail="Design not found")
     return design
+
+
+@router.post("/upload", response_model=DesignOut, status_code=201)
+async def upload_design(
+    files: list[UploadFile] = File(...),
+    name: str = Form(...),
+    vehicle_type: VehicleType = Form(...),
+    mass_g: float | None = Form(None),
+    session: AsyncSession = Depends(get_session),
+) -> Design:
+    payloads = [(f.filename or "model.stl", await f.read()) for f in files]
+
+    def _process():
+        merged = load_and_merge(payloads)
+        reduced = decimate(merged)
+        meta = mesh_meta(reduced, payloads[0][0])
+        params = build_upload_params(vehicle_type, reduced, meta, mass_g)
+        return params, to_glb(reduced)
+
+    try:
+        params, glb = await run_in_threadpool(_process)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    design = Design(
+        name=name, vehicle_type=vehicle_type, params=params.model_dump(), notes=""
+    )
+    session.add(design)
+    await session.commit()
+    await session.refresh(design)
+    _mesh_path(design.id).write_bytes(glb)
+    return design
+
+
+@router.get("/{design_id}/model.glb")
+async def get_model_glb(
+    design_id: int, session: AsyncSession = Depends(get_session)
+) -> Response:
+    await get_or_404(session, design_id)
+    path = _mesh_path(design_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="No uploaded mesh for this design")
+    return Response(
+        content=path.read_bytes(),
+        media_type="model/gltf-binary",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
 
 
 @router.post("", response_model=DesignOut, status_code=201)
@@ -69,3 +135,6 @@ async def delete_design(design_id: int, session: AsyncSession = Depends(get_sess
     design = await get_or_404(session, design_id)
     await session.delete(design)
     await session.commit()
+    mesh_file = _mesh_path(design_id)
+    if mesh_file.exists():
+        mesh_file.unlink()

@@ -64,9 +64,24 @@ Geometry = Annotated[
 ]
 
 
+class MeshMeta(BaseModel):
+    """Properties of an uploaded mesh (rendered directly in the viewer)."""
+
+    filename: str
+    faces: int
+    bbox_mm: list[float]
+    surface_area_cm2: float
+    volume_cm3: float | None = None
+    watertight: bool = False
+
+
 class DesignParams(BaseModel):
     geometry: Geometry
     components: list[Component] = Field(default_factory=list)
+    # "parametric" designs are built from sliders; "upload" designs render an
+    # imported mesh and map its bounding box onto the analysis (approximate).
+    source: Literal["parametric", "upload"] = "parametric"
+    mesh: MeshMeta | None = None
 
 
 class DesignCreate(BaseModel):

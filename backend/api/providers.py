@@ -35,6 +35,13 @@ async def providers() -> dict:
             "openrouter": bool(s.openrouter_api_key),
             "ollama": True,
         },
+        "models": {
+            "mock": "deterministic offline",
+            "openai": s.openai_model,
+            "anthropic": s.anthropic_model,
+            "openrouter": s.openrouter_model,
+            "ollama": s.ollama_model,
+        },
     }
 
 
@@ -48,7 +55,9 @@ async def advice(req: AdviceRequest) -> AdviceOut:
     if cached:
         return AdviceOut(**cached)
 
-    result = await run_in_threadpool(build_advice, req.vehicle_type, req.params, req.spec)
+    result = await run_in_threadpool(
+        build_advice, req.vehicle_type, req.params, req.spec, req.provider
+    )
     try:
         await cache_set(key, result, ttl=3600)
     except Exception:

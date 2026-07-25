@@ -69,3 +69,33 @@ def get_provider() -> LLMProvider:
     from services.providers.mock import MockProvider
 
     return MockProvider()
+
+
+def get_provider_by_name(name: str | None) -> LLMProvider:
+    """Instantiate a specific provider by name (for a per-request override).
+
+    Falls back to `get_provider()` for empty / "auto" / unknown names. Raises if
+    the named provider is missing its key (the caller degrades gracefully).
+    """
+    choice = (name or "").lower()
+    if choice == "openai":
+        from services.providers.openai import OpenAIProvider
+
+        return OpenAIProvider()
+    if choice == "anthropic":
+        from services.providers.anthropic import AnthropicProvider
+
+        return AnthropicProvider()
+    if choice == "openrouter":
+        from services.providers.openrouter import OpenRouterProvider
+
+        return OpenRouterProvider()
+    if choice == "ollama":
+        from services.providers.ollama import OllamaProvider
+
+        return OllamaProvider()
+    if choice == "mock":
+        from services.providers.mock import MockProvider
+
+        return MockProvider()
+    return get_provider()

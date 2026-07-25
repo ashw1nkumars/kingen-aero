@@ -46,6 +46,15 @@ def test_geometry_reference_points_are_downstream_of_nose():
     assert rocket_cp_mm(RocketGeometry()) > 0
 
 
+def test_upload_stability_balance():
+    from helpers.weight import upload_stability
+
+    balanced = upload_stability((1.0, 1.0, 1.0), [200, 100, 50])
+    assert balanced.metric == "cg_offset_pct" and balanced.ok
+    off = upload_stability((60.0, 0.0, 0.0), [100, 80, 40])
+    assert not off.ok and off.label in ("slightly off", "unbalanced")
+
+
 def test_empty_design_is_handled():
     wb = compute_weight_balance("drone", DroneGeometry(), [])
     assert wb.total_mass_g == 0
