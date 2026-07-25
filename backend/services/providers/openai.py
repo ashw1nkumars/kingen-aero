@@ -19,6 +19,4 @@ class OpenAIProvider:
         self._max_tokens = settings.llm_max_tokens
 
     def complete(self, system: str, user: str) -> str:
-        return chat_complete(
-            self._base_url, self._key, self._model, system, user, self._max_tokens
-        )
+        return chat_complete(self._base_url, self._key, self._model, system, user, self._max_tokens)
