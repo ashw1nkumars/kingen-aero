@@ -18,10 +18,15 @@ aerodynamics, weight and balance **before** you burn filament._
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-black)
 
+<br/>
+
+<img src="docs/demo.gif" alt="Kingen Aero: design a part in 3D, see live weight/balance, aerodynamics and wind limits, then export a print-ready file" width="860" />
+
 </div>
 
-> **Status:** actively being built, milestone by milestone. `main` stays
-> runnable at all times. See the [roadmap](#roadmap) and [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status:** the core v1 loop (design → analyze → simulate → export) is complete
+> and `main` stays runnable at all times. See the [roadmap](#roadmap) and
+> [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Kingen Aero **never talks to a printer and never slices**. It produces a
 **print-ready file** (STL / 3MF) you download and hand to your own slicer or a
