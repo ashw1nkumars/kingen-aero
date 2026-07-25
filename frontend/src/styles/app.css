@@ -852,20 +852,11 @@ select.select-input:focus {
   gap: 7px;
 }
 
-/* ── Analysis body: stacked sections that scroll with the right rail ─────── */
+/* ── Analysis body: stacked collapsible modules in the right rail ────────── */
 .analysis-body {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
-.analysis-section {
-  display: flex;
-  flex-direction: column;
   gap: 10px;
-}
-.analysis-section + .analysis-section {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
 }
 .section-label {
   font-family: var(--mono);
@@ -1323,15 +1314,9 @@ select.select-input:focus {
 }
 
 /* ══ M4 LLM design advisor ════════════════════════════════════════════════════
- * Advisor card at the top of the analysis rail: a provider badge, a request
- * button with a spinner, and the returned feedback / explanation as plain
- * text. All colours reuse the shared tokens (--accent / --faint / --bad). */
-.advisor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
+ * Advisor body inside its module: a provider badge (shown in the module
+ * header summary), a request button with a spinner, and the returned feedback
+ * / explanation as plain text. Colours reuse the shared tokens. */
 .advisor-badge {
   font-family: var(--mono);
   font-size: 0.64rem;
@@ -1939,4 +1924,151 @@ select.select-input:focus {
 }
 .advisor-model .select-input {
   width: 100%;
+}
+
+/* ── Collapsible modules ─────────────────────────────────────────────────────
+ * A reusable card whose full-width header toggles its body. Collapsed, the
+ * header still shows a mono summary on the right so the rail stays scannable.
+ * Used across the analysis rail and (group="left") the left editor rail. All
+ * colours reuse the shared tokens; the tone accent is an inset bar so toggling
+ * it never shifts layout. */
+.module {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, var(--surface), var(--bg-2));
+  overflow: hidden;
+}
+.module-tone-ok {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.module-tone-warn {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.module-tone-bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.module-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 13px;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.module-head:hover {
+  background: var(--surface-2);
+}
+.module-head:hover .chevron {
+  color: var(--text);
+}
+.module-title {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.module.open .module-title {
+  color: var(--text);
+}
+.module-right {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.module-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 210px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--faint);
+}
+.module-summary .trunc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.module-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 13px 14px;
+  animation: module-reveal 0.18s ease;
+}
+@keyframes module-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .module-body {
+    animation: none;
+  }
+}
+/* A combined module (materials + print) separates its print block with a
+ * mono sub-label and a hairline. */
+.materials-print {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* ── Module toolbar: Expand all / Collapse all ───────────────────────────── */
+.module-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.module-toolbar-label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.module-toolbar-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.module-toolbar-btn {
+  background: none;
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+  padding: 3px 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.module-toolbar-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }

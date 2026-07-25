@@ -124,12 +124,7 @@ export function WindPanel({ wind }: { wind: WindEnvelope | null }) {
   const setWindDirDeg = useDesignStore((s) => s.setWindDirDeg);
 
   if (!wind) {
-    return (
-      <div className="analysis-section">
-        <span className="section-label">Wind envelope</span>
-        <p className="muted-text">Add mass to the design to see wind limits.</p>
-      </div>
-    );
+    return <p className="muted-text">Add mass to the design to see wind limits.</p>;
   }
 
   const verdict = classify(windSpeedMs, wind);
@@ -144,8 +139,7 @@ export function WindPanel({ wind }: { wind: WindEnvelope | null }) {
   ];
 
   return (
-    <div className="analysis-section">
-      <span className="section-label">Wind envelope</span>
+    <>
       {wind.summary && <p className="section-summary">{wind.summary}</p>}
 
       <div className="wind-gauges">
@@ -267,6 +261,6 @@ export function WindPanel({ wind }: { wind: WindEnvelope | null }) {
           </ul>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -24,12 +24,7 @@ export function AdvisorCard() {
   const isMock = (selectedProvider ?? resolved) === "mock";
 
   return (
-    <div className="analysis-section advisor">
-      <div className="advisor-head">
-        <span className="section-label">Design advisor</span>
-        {resolved && <span className="advisor-badge">{selectedProvider ?? resolved}</span>}
-      </div>
-
+    <div className="advisor">
       {choices.length > 0 && (
         <label className="advisor-model">
           <span className="mini-label">Model</span>
