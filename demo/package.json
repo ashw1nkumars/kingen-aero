@@ -1,0 +1,12 @@
+{
+  "name": "kingen-aero-demo",
+  "private": true,
+  "type": "module",
+  "description": "Playwright-driven scripted walkthrough for the showcase demo video.",
+  "scripts": {
+    "record": "node record.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

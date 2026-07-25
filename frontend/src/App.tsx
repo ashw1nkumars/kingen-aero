@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { api, type Health } from "./api/client";
 import { Editor } from "./pages/Editor";
@@ -30,20 +31,20 @@ export default function App() {
   }, []);
 
   return (
-    <>
+    <div className="editor-shell">
       <header className="app-topbar">
-        <div className="brand">
+        <Link to="/" className="brand brand-link">
           <img className="mark" src="/favicon.svg" alt="" />
           Kingen Aero
           <span className="eyebrow topbar-eyebrow">
             design → analyze → simulate → export
           </span>
-        </div>
+        </Link>
         <ApiStatus state={state} />
       </header>
 
       <Editor />
-    </>
+    </div>
   );
 }
 
