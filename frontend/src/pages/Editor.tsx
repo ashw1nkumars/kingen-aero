@@ -46,6 +46,7 @@ export function Editor() {
   const geometry = useDesignStore((s) => s.params?.geometry ?? null);
   const source = useDesignStore((s) => s.params?.source ?? "parametric");
   const meshBbox = useDesignStore((s) => s.params?.mesh?.bbox_mm ?? null);
+  const parts = useDesignStore((s) => s.params?.parts ?? []);
   const currentId = useDesignStore((s) => s.currentId);
   const weightBalance = useDesignStore((s) => s.analysis?.weight_balance ?? null);
   const windEnvelope = useDesignStore((s) => s.analysis?.wind ?? null);
@@ -89,6 +90,7 @@ export function Editor() {
             source={source}
             designId={currentId}
             meshBbox={meshBbox}
+            parts={parts}
           />
         ) : (
           <EmptyState />

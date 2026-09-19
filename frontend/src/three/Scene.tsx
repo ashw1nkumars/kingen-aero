@@ -8,7 +8,13 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Suspense, useRef } from "react";
 import * as THREE from "three";
 
-import type { Geometry, VehicleType, WeightBalance, WindEnvelope } from "../schemas/types";
+import type {
+  Geometry,
+  PartMeta,
+  VehicleType,
+  WeightBalance,
+  WindEnvelope,
+} from "../schemas/types";
 import { DroneMesh } from "./meshes/DroneMesh";
 import { PlaneMesh } from "./meshes/PlaneMesh";
 import { RocketMesh } from "./meshes/RocketMesh";
@@ -173,6 +179,7 @@ export function Scene({
   source = "parametric",
   designId = null,
   meshBbox = null,
+  parts = [],
 }: {
   geometry: Geometry;
   weightBalance: WeightBalance | null;
@@ -182,6 +189,7 @@ export function Scene({
   source?: "parametric" | "upload";
   designId?: number | null;
   meshBbox?: number[] | null;
+  parts?: PartMeta[];
 }) {
   // Uploaded designs render the actual mesh in place of the parametric vehicle;
   // everything else in the scene (grid, lights, CG marker, wind field, force
@@ -243,7 +251,9 @@ export function Scene({
           <WindResponse target={target} pivot={cg}>
             {uploadId !== null ? (
               <Suspense fallback={null}>
-                <UploadedMesh id={uploadId} />
+                {parts.map((p) => (
+                  <UploadedMesh key={p.id} designId={uploadId} partId={p.id} />
+                ))}
               </Suspense>
             ) : (
               <VehicleMesh geometry={geometry} />

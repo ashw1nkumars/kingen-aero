@@ -1,10 +1,15 @@
-// Renders an uploaded design's actual mesh, loaded as binary glTF from
-//   GET /api/designs/{id}/model.glb
-// The GLB is already centred at the origin and expressed in millimetres in the
-// same design frame (x forward, y right, z up) as the parametric meshes, so it
-// drops straight into the scaled + recentred group in Scene.tsx and lines up
-// with the CG marker, wind field and force vectors. We keep the GLB geometry
-// but override its materials with a single dark, slightly metallic surface with
+// Renders one part of an uploaded design's actual mesh, loaded as binary
+// glTF from
+//   GET /api/designs/{designId}/parts/{partId}/model.glb
+// A multi-file upload is one `UploadedMesh` per part (see Scene.tsx), so
+// parts stay visually and logically separate instead of being merged into
+// one shape. Each part's GLB is expressed in millimetres in the same shared
+// design frame (x forward, y right, z up) as the parametric meshes - the
+// whole set of parts is centred at the origin together, so a part's own
+// position keeps it correctly placed relative to its siblings. It drops
+// straight into the scaled + recentred group in Scene.tsx and lines up with
+// the CG marker, wind field and force vectors. We keep the GLB geometry but
+// override its materials with a single dark, slightly metallic surface with
 // a faint cyan accent so imports match the app aesthetic.
 //
 // The file is NOT draco-compressed, so useGLTF is called with draco disabled.
@@ -17,8 +22,14 @@ import * as THREE from "three";
 
 import { api } from "../../api/client";
 
-export function UploadedMesh({ id }: { id: number }) {
-  const { scene } = useGLTF(api.modelUrl(id), false);
+export function UploadedMesh({
+  designId,
+  partId,
+}: {
+  designId: number;
+  partId: string;
+}) {
+  const { scene } = useGLTF(api.partModelUrl(designId, partId), false);
 
   // One shared material for every mesh in the import. DoubleSide keeps
   // non-watertight uploads from showing gaps where normals face away.

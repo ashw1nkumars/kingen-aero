@@ -1,11 +1,16 @@
 """Import an uploaded 3D model, reduce it, and derive analysis inputs.
 
-Accepts one or more STL / OBJ / PLY / 3MF files (or a zip of them), merges the
-parts, decimates for fast in-browser rendering, and maps the mesh's real
-bounding box + mass properties onto the parametric analysis pipeline so an
-uploaded model runs through the same weight/balance, aero, wind and advisor
-paths. The parametric mapping is an approximation (labelled as such in the UI);
-the rendered geometry, mass properties and center of gravity are real.
+Accepts one or more STL / OBJ / PLY / 3MF files (or a zip of them). Each
+uploaded file (or, for a zip, each entry in it) becomes its own tracked part
+rather than being merged into one shape - so a multi-file upload stays
+multiple independently-rendered, independently-weighed parts. The set is
+recentred together so parts keep their position relative to each other. Parts
+are decimated for fast in-browser rendering, and the combined mesh's real
+bounding box + mass properties are mapped onto the parametric analysis
+pipeline so an uploaded model runs through the same weight/balance, aero,
+wind and advisor paths. The parametric mapping is an approximation (labelled
+as such in the UI); the rendered geometry, mass properties and center of
+gravity are real.
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ from schemas.design import (
     DesignParams,
     DroneGeometry,
     MeshMeta,
+    PartMeta,
     PlaneGeometry,
     RocketGeometry,
 )
@@ -43,38 +49,56 @@ def _flatten(loaded) -> list[trimesh.Trimesh]:
     return []
 
 
-def _load_one(name: str, data: bytes) -> list[trimesh.Trimesh]:
+def _load_meshes(ext: str, data: bytes) -> list[trimesh.Trimesh]:
+    try:
+        return _flatten(trimesh.load(io.BytesIO(data), file_type=ext, force="mesh"))
+    except Exception:
+        return []
+
+
+def _load_named(name: str, data: bytes) -> list[tuple[str, trimesh.Trimesh]]:
+    """Load one upload entry into one or more (label, mesh) parts.
+
+    A plain mesh file yields exactly one part - any multi-geometry scene
+    inside it (e.g. an OBJ with several groups) is merged, so a single
+    file/body stays one part. A zip yields one part per contained mesh file,
+    so a multi-file upload keeps each original model separate.
+    """
     ext = name.lower().rsplit(".", 1)[-1] if "." in name else ""
     if ext == "zip":
-        meshes: list[trimesh.Trimesh] = []
+        out: list[tuple[str, trimesh.Trimesh]] = []
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             for inner in z.namelist():
                 iext = inner.lower().rsplit(".", 1)[-1] if "." in inner else ""
                 if iext in _MESH_EXTS and not inner.startswith("__MACOSX"):
-                    try:
-                        meshes += _flatten(
-                            trimesh.load(io.BytesIO(z.read(inner)), file_type=iext, force="mesh")
-                        )
-                    except Exception:
-                        continue
-        return meshes
+                    meshes = _load_meshes(iext, z.read(inner))
+                    if meshes:
+                        merged = trimesh.util.concatenate(meshes) if len(meshes) > 1 else meshes[0]
+                        out.append((inner.rsplit("/", 1)[-1], merged))
+        return out
     if ext in _MESH_EXTS:
-        try:
-            return _flatten(trimesh.load(io.BytesIO(data), file_type=ext, force="mesh"))
-        except Exception:
+        meshes = _load_meshes(ext, data)
+        if not meshes:
             return []
+        merged = trimesh.util.concatenate(meshes) if len(meshes) > 1 else meshes[0]
+        return [(name, merged)]
     return []  # unsupported (e.g. STEP, SKP) -> skipped
 
 
-def load_and_merge(files: list[tuple[str, bytes]]) -> trimesh.Trimesh:
-    meshes: list[trimesh.Trimesh] = []
+def load_parts(files: list[tuple[str, bytes]]) -> list[tuple[str, trimesh.Trimesh]]:
+    """Load every uploaded file as its own named part and recentre the whole
+    set at the combined origin, so each part keeps its position relative to
+    the others (the group is centred, not each part individually)."""
+    parts: list[tuple[str, trimesh.Trimesh]] = []
     for name, data in files:
-        meshes += _load_one(name, data)
-    if not meshes:
+        parts += _load_named(name, data)
+    if not parts:
         raise ValueError("No usable mesh found. Supported: STL, OBJ, PLY, 3MF (or a zip of them).")
-    merged = trimesh.util.concatenate(meshes) if len(meshes) > 1 else meshes[0]
-    merged.apply_translation(-merged.bounds.mean(axis=0))  # center at origin
-    return merged
+    combined = trimesh.util.concatenate([m for _, m in parts]) if len(parts) > 1 else parts[0][1]
+    offset = combined.bounds.mean(axis=0)
+    for _, m in parts:
+        m.apply_translation(-offset)
+    return parts
 
 
 def decimate(mesh: trimesh.Trimesh, target_faces: int = _TARGET_FACES) -> trimesh.Trimesh:
@@ -108,6 +132,10 @@ def mesh_meta(mesh: trimesh.Trimesh, filename: str) -> MeshMeta:
         volume_cm3=round(float(mesh.volume) / 1000.0, 1) if watertight else None,
         watertight=watertight,
     )
+
+
+def part_meta(mesh: trimesh.Trimesh, filename: str, part_id: str) -> PartMeta:
+    return PartMeta(id=part_id, **mesh_meta(mesh, filename).model_dump())
 
 
 def _sorted_dims(mesh: trimesh.Trimesh) -> tuple[float, float, float]:
@@ -162,21 +190,47 @@ def estimate_mass_g(mesh: trimesh.Trimesh) -> float:
 
 def build_upload_params(
     vehicle_type: VehicleType,
-    mesh: trimesh.Trimesh,
-    meta: MeshMeta,
+    parts: list[tuple[trimesh.Trimesh, PartMeta]],
     mass_g: float | None,
 ) -> DesignParams:
-    geometry = derive_geometry(vehicle_type, mesh)
-    mass = mass_g if (mass_g and mass_g > 0) else estimate_mass_g(mesh)
-    # Single airframe mass at the model's center of volume (mesh is centered at
-    # origin, so the centroid offset is the CG marker position).
-    centroid = mesh.centroid.tolist()
-    component = Component(
-        id="airframe",
-        label="Uploaded model",
-        mass_g=round(mass, 1),
-        position_mm=(round(centroid[0], 1), round(centroid[1], 1), round(centroid[2], 1)),
+    """Build DesignParams for a (possibly multi-part) upload.
+
+    Each part gets its own `Component` (point mass at its own centroid), so
+    weight & balance sums real per-part masses/positions instead of one
+    combined "airframe" mass. If the caller supplied a total mass, it is
+    split across parts proportional to each part's estimated shell mass;
+    otherwise each part is estimated independently.
+    """
+    combined = (
+        trimesh.util.concatenate([m for m, _ in parts]) if len(parts) > 1 else parts[0][0]
     )
+    geometry = derive_geometry(vehicle_type, combined)
+
+    estimates = [estimate_mass_g(m) for m, _ in parts]
+    if mass_g and mass_g > 0:
+        total_estimate = sum(estimates) or 1.0
+        masses = [mass_g * (e / total_estimate) for e in estimates]
+    else:
+        masses = estimates
+
+    components: list[Component] = []
+    for (mesh, meta), mass in zip(parts, masses, strict=True):
+        centroid = mesh.centroid.tolist()
+        components.append(
+            Component(
+                id=meta.id,
+                label=meta.filename,
+                mass_g=round(mass, 1),
+                position_mm=(round(centroid[0], 1), round(centroid[1], 1), round(centroid[2], 1)),
+            )
+        )
+
+    aggregate_name = parts[0][1].filename if len(parts) == 1 else f"{len(parts)} parts"
+    aggregate = mesh_meta(combined, aggregate_name)
     return DesignParams(
-        geometry=geometry, components=[component], source="upload", mesh=meta
+        geometry=geometry,
+        components=components,
+        source="upload",
+        mesh=aggregate,
+        parts=[meta for _, meta in parts],
     )

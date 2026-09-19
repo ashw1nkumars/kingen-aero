@@ -122,9 +122,11 @@ async def test_upload_model_and_serve_glb(client):
     did = design["id"]
     assert design["params"]["source"] == "upload"
     assert design["params"]["mesh"]["faces"] > 0
+    assert len(design["params"]["parts"]) == 1
+    assert design["params"]["parts"][0]["id"] == "part_0"
     assert design["params"]["components"][0]["mass_g"] == 800
 
-    resp = await client.get(f"/api/designs/{did}/model.glb")
+    resp = await client.get(f"/api/designs/{did}/parts/part_0/model.glb")
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "model/gltf-binary"
     assert len(resp.content) > 0
@@ -137,11 +139,43 @@ async def test_upload_model_and_serve_glb(client):
     assert resp.status_code == 200
     assert resp.json()["weight_balance"]["total_mass_g"] == 800
 
-    # delete removes the mesh file
+    # delete removes the mesh directory
     resp = await client.delete(f"/api/designs/{did}")
     assert resp.status_code == 204
-    resp = await client.get(f"/api/designs/{did}/model.glb")
+    resp = await client.get(f"/api/designs/{did}/parts/part_0/model.glb")
     assert resp.status_code == 404
+
+
+async def test_upload_multiple_files_stay_separate_parts(client):
+    import trimesh
+
+    def _box(extents):
+        data = trimesh.creation.box(extents=extents).export(file_type="stl")
+        return data if isinstance(data, bytes) else data.encode()
+
+    resp = await client.post(
+        "/api/designs/upload",
+        data={"name": "Uploaded Assembly", "vehicle_type": "drone"},
+        files=[
+            ("files", ("fuselage.stl", _box((120, 80, 20)), "model/stl")),
+            ("files", ("wing.stl", _box((200, 30, 5)), "model/stl")),
+        ],
+    )
+    assert resp.status_code == 201, resp.text
+    design = resp.json()
+    did = design["id"]
+    params = design["params"]
+
+    # Each uploaded file is its own tracked part, not merged into one shape.
+    assert len(params["parts"]) == 2
+    assert {p["filename"] for p in params["parts"]} == {"fuselage.stl", "wing.stl"}
+    assert len(params["components"]) == 2
+    assert {c["id"] for c in params["components"]} == {"part_0", "part_1"}
+
+    for part in params["parts"]:
+        resp = await client.get(f"/api/designs/{did}/parts/{part['id']}/model.glb")
+        assert resp.status_code == 200
+        assert len(resp.content) > 0
 
 
 async def test_providers_and_advice(client):

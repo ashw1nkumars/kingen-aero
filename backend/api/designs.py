@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -15,8 +16,8 @@ from db.session import get_session
 from helpers.mesh_import import (
     build_upload_params,
     decimate,
-    load_and_merge,
-    mesh_meta,
+    load_parts,
+    part_meta,
     to_glb,
 )
 from models import Design
@@ -28,10 +29,14 @@ from services.recommendation import build_base_model
 router = APIRouter(prefix="/api/designs", tags=["designs"])
 
 
-def _mesh_path(design_id: int) -> Path:
-    directory = Path(get_settings().mesh_dir)
+def _mesh_dir(design_id: int) -> Path:
+    directory = Path(get_settings().mesh_dir) / str(design_id)
     directory.mkdir(parents=True, exist_ok=True)
-    return directory / f"{design_id}.glb"
+    return directory
+
+
+def _part_path(design_id: int, part_id: str) -> Path:
+    return _mesh_dir(design_id) / f"{part_id}.glb"
 
 
 async def get_or_404(session: AsyncSession, design_id: int) -> Design:
@@ -52,14 +57,18 @@ async def upload_design(
     payloads = [(f.filename or "model.stl", await f.read()) for f in files]
 
     def _process():
-        merged = load_and_merge(payloads)
-        reduced = decimate(merged)
-        meta = mesh_meta(reduced, payloads[0][0])
-        params = build_upload_params(vehicle_type, reduced, meta, mass_g)
-        return params, to_glb(reduced)
+        named = load_parts(payloads)
+        reduced = [decimate(mesh) for _, mesh in named]
+        with_meta = [
+            (mesh, part_meta(mesh, name, f"part_{i}"))
+            for i, ((name, _), mesh) in enumerate(zip(named, reduced, strict=True))
+        ]
+        params = build_upload_params(vehicle_type, with_meta, mass_g)
+        glbs = {meta.id: to_glb(mesh) for mesh, meta in with_meta}
+        return params, glbs
 
     try:
-        params, glb = await run_in_threadpool(_process)
+        params, glbs = await run_in_threadpool(_process)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -69,18 +78,19 @@ async def upload_design(
     session.add(design)
     await session.commit()
     await session.refresh(design)
-    _mesh_path(design.id).write_bytes(glb)
+    for part_id, glb in glbs.items():
+        _part_path(design.id, part_id).write_bytes(glb)
     return design
 
 
-@router.get("/{design_id}/model.glb")
-async def get_model_glb(
-    design_id: int, session: AsyncSession = Depends(get_session)
+@router.get("/{design_id}/parts/{part_id}/model.glb")
+async def get_part_glb(
+    design_id: int, part_id: str, session: AsyncSession = Depends(get_session)
 ) -> Response:
     await get_or_404(session, design_id)
-    path = _mesh_path(design_id)
+    path = _part_path(design_id, part_id)
     if not path.exists():
-        raise HTTPException(status_code=404, detail="No uploaded mesh for this design")
+        raise HTTPException(status_code=404, detail="No uploaded mesh for this part")
     return Response(
         content=path.read_bytes(),
         media_type="model/gltf-binary",
@@ -135,6 +145,6 @@ async def delete_design(design_id: int, session: AsyncSession = Depends(get_sess
     design = await get_or_404(session, design_id)
     await session.delete(design)
     await session.commit()
-    mesh_file = _mesh_path(design_id)
-    if mesh_file.exists():
-        mesh_file.unlink()
+    mesh_dir = _mesh_dir(design_id)
+    if mesh_dir.exists():
+        shutil.rmtree(mesh_dir)

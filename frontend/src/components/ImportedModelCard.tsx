@@ -21,6 +21,8 @@ function bboxDims(bbox: number[]): string {
 
 export function ImportedModelCard() {
   const mesh = useDesignStore((s) => s.params?.mesh ?? null);
+  const parts = useDesignStore((s) => s.params?.parts ?? []);
+  const components = useDesignStore((s) => s.params?.components ?? []);
   if (!mesh) return null;
 
   return (
@@ -60,8 +62,31 @@ export function ImportedModelCard() {
         </div>
       </div>
 
+      {parts.length > 1 && (
+        <div className="kv-card">
+          <div className="kv-row">
+            <span className="kv-label">Parts</span>
+            <span className="kv-value">{parts.length}</span>
+          </div>
+          {parts.map((p) => {
+            const mass = components.find((c) => c.id === p.id)?.mass_g;
+            return (
+              <div className="kv-row" key={p.id}>
+                <span className="kv-label">{p.filename}</span>
+                <span className="kv-value">
+                  {p.faces.toLocaleString()} faces
+                  {mass !== undefined ? ` · ${mass.toFixed(0)} g` : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <p className="imported-note">
         Analysis is estimated from your mesh bounding box (approximate).
+        {parts.length > 1 &&
+          " Each part above is tracked, rendered and weighed separately."}
       </p>
     </Module>
   );

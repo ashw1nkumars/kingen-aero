@@ -95,8 +95,11 @@ export const api = {
     return (await res.json()) as Design;
   },
 
-  // Binary glTF of the merged, decimated upload, centred at the origin in mm.
-  modelUrl: (id: number): string => `${BASE}/designs/${id}/model.glb`,
+  // Binary glTF of one decimated part of an upload, in the shared design
+  // frame (the whole set of parts is centred at the origin in mm; each part
+  // keeps its position relative to the others).
+  partModelUrl: (designId: number, partId: string): string =>
+    `${BASE}/designs/${designId}/parts/${partId}/model.glb`,
   getDesign: (id: number) => get<Design>(`/designs/${id}`),
   updateDesign: (id: number, body: UpdateDesignBody) =>
     patch<Design>(`/designs/${id}`, body),

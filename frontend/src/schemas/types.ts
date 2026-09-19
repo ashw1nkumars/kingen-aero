@@ -58,13 +58,24 @@ export interface MeshMeta {
   watertight: boolean;
 }
 
+// One part of a (possibly multi-file) upload. Each part is rendered and
+// weighed independently (see the matching Component with the same id) rather
+// than being merged into a single shape.
+export interface PartMeta extends MeshMeta {
+  id: string;
+}
+
 export interface DesignParams {
   geometry: Geometry;
   components: Component[];
   // "parametric" for slider-built designs (mesh null); "upload" for imported
   // meshes (mesh set). Existing designs are "parametric" with mesh null.
   source: "parametric" | "upload";
+  // Aggregate stats across every uploaded part; drives the summary card and
+  // the viewer's fit-to-model.
   mesh: MeshMeta | null;
+  // Per-part breakdown; empty for parametric designs.
+  parts: PartMeta[];
 }
 
 export interface DesignSummary {

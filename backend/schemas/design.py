@@ -75,13 +75,25 @@ class MeshMeta(BaseModel):
     watertight: bool = False
 
 
+class PartMeta(MeshMeta):
+    """MeshMeta for one part of a multi-file upload, kept separate from its
+    siblings instead of being merged into one shape."""
+
+    id: str
+
+
 class DesignParams(BaseModel):
     geometry: Geometry
     components: list[Component] = Field(default_factory=list)
     # "parametric" designs are built from sliders; "upload" designs render an
     # imported mesh and map its bounding box onto the analysis (approximate).
     source: Literal["parametric", "upload"] = "parametric"
+    # Aggregate stats across every uploaded part (whole-model bounding box,
+    # combined surface area, etc.) - what the summary card and 3D-viewer fit
+    # use. `parts` is the per-part breakdown; each part also renders and gets
+    # weighed (see `components`) independently.
     mesh: MeshMeta | None = None
+    parts: list[PartMeta] = Field(default_factory=list)
 
 
 class DesignCreate(BaseModel):
