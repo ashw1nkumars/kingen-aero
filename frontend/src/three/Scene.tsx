@@ -4,8 +4,8 @@
 // drones, planes and rockets all frame nicely with the same camera.
 
 import { Grid, OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useRef } from "react";
 import * as THREE from "three";
 
 import type { Geometry, VehicleType, WeightBalance, WindEnvelope } from "../schemas/types";
@@ -14,6 +14,9 @@ import { PlaneMesh } from "./meshes/PlaneMesh";
 import { RocketMesh } from "./meshes/RocketMesh";
 import { UploadedMesh } from "./meshes/UploadedMesh";
 import { CGMarker, OrientationAxes, ReferenceMarker } from "./overlays/CGMarker";
+import { DimensionLines } from "./overlays/Dimensions";
+import type { Extent } from "./overlays/Dimensions";
+import { tok } from "./tokens";
 import { ForceVectors } from "./overlays/ForceVectors";
 import { WindField } from "./overlays/WindField";
 
@@ -24,6 +27,60 @@ const MAX_TILT = THREE.MathUtils.degToRad(30);
 const MAX_CRAB = THREE.MathUtils.degToRad(18);
 const MAX_BANK = THREE.MathUtils.degToRad(12);
 const MAX_WEATHERCOCK = THREE.MathUtils.degToRad(28);
+
+export type ViewPreset = "top" | "side" | "front" | "iso";
+
+// Camera positions in world space (design x forward -> +x, up -> +y, design y
+// right -> -z). Side looks from the left of the vehicle so the nose points right.
+const VIEW_POSITIONS: Record<ViewPreset, [number, number, number]> = {
+  top: [0, 14, 0.4],
+  side: [0, 0, 14],
+  front: [14, 0, 0],
+  iso: [8.5, 6, 11],
+};
+
+// Moves the camera to the chosen preset with a short ease; user orbiting after
+// the move is untouched. `nonce` lets the same preset be re-applied.
+function CameraRig({ view, nonce }: { view: ViewPreset; nonce: number }) {
+  const camera = useThree((st) => st.camera);
+  const controls = useThree((st) => st.controls) as { update?: () => void } | null;
+  const goal = useRef<THREE.Vector3 | null>(null);
+
+  useEffect(() => {
+    if (nonce === 0) return;
+    goal.current = new THREE.Vector3(...VIEW_POSITIONS[view]);
+  }, [view, nonce]);
+
+  useFrame((_, dt) => {
+    const g = goal.current;
+    if (!g) return;
+    camera.position.lerp(g, 1 - Math.exp(-Math.min(dt, 0.05) * 9));
+    if (camera.position.distanceTo(g) < 0.02) {
+      camera.position.copy(g);
+      goal.current = null;
+    }
+    camera.lookAt(0, 0, 0);
+    controls?.update?.();
+  });
+  return null;
+}
+
+// Axis-aligned extent of the model in the design frame, for the dimension lines.
+function modelExtent(g: Geometry, bbox: number[] | null, isUpload: boolean): Extent {
+  if (isUpload && bbox && bbox.length >= 6) {
+    return { xMin: bbox[0], xMax: bbox[3], yMin: bbox[1], yMax: bbox[4] };
+  }
+  if (g.kind === "drone") {
+    const radial = g.arm_length_mm + (g.prop_diameter_in * 25.4) / 2;
+    return { xMin: -radial, xMax: radial, yMin: -radial, yMax: radial };
+  }
+  if (g.kind === "plane") {
+    return { xMin: 0, xMax: g.fuselage_length_mm, yMin: -g.wingspan_mm / 2, yMax: g.wingspan_mm / 2 };
+  }
+  const total = g.nose_length_mm + g.body_length_mm;
+  const radial = g.body_diameter_mm / 2 + g.fin_span_mm;
+  return { xMin: 0, xMax: total, yMin: -radial, yMax: radial };
+}
 
 interface Fit {
   center: [number, number, number];
@@ -173,6 +230,9 @@ export function Scene({
   source = "parametric",
   designId = null,
   meshBbox = null,
+  view = "iso",
+  viewNonce = 0,
+  windOn = true,
 }: {
   geometry: Geometry;
   weightBalance: WeightBalance | null;
@@ -182,6 +242,9 @@ export function Scene({
   source?: "parametric" | "upload";
   designId?: number | null;
   meshBbox?: number[] | null;
+  view?: ViewPreset;
+  viewNonce?: number;
+  windOn?: boolean;
 }) {
   // Uploaded designs render the actual mesh in place of the parametric vehicle;
   // everything else in the scene (grid, lights, CG marker, wind field, force
@@ -209,7 +272,7 @@ export function Scene({
   // The model tilt and the force arrows only engage with a real envelope, so the
   // vehicle sits neutral (and no force vectors show) until the analysis lands.
   let sim: WindSim | null = null;
-  if (windEnvelope && windEnvelope.marginal_max_wind_ms > 0) {
+  if (windOn && windEnvelope && windEnvelope.marginal_max_wind_ms > 0) {
     sim = {
       type: geometry.kind,
       fromDir,
@@ -224,17 +287,17 @@ export function Scene({
 
   return (
     <Canvas
-      camera={{ position: [7, 5, 9], fov: 42, near: 0.1, far: 200 }}
+      camera={{ position: [8.5, 6, 11], fov: 42, near: 0.1, far: 200 }}
       dpr={[1, 2]}
       gl={{ antialias: true }}
       style={{ width: "100%", height: "100%", display: "block" }}
     >
-      <color attach="background" args={["#0a0b0d"]} />
+      <color attach="background" args={[tok("--bg")]} />
 
       <ambientLight intensity={0.95} />
-      <hemisphereLight args={["#dce6ff", "#1a1e26", 0.9]} />
+      <hemisphereLight args={[tok("--scene-hemi-sky"), tok("--scene-hemi-ground"), 0.9]} />
       <directionalLight position={[8, 12, 6]} intensity={1.9} castShadow={false} />
-      <directionalLight position={[-8, 6, -6]} intensity={0.85} color="#bcd4ff" />
+      <directionalLight position={[-8, 6, -6]} intensity={0.85} color={tok("--scene-fill")} />
       <directionalLight position={[0, 4, 14]} intensity={0.8} />
       <pointLight position={[0, 7, 0]} intensity={0.45} />
 
@@ -255,14 +318,17 @@ export function Scene({
           {reference !== null && geometry.kind !== "drone" && (
             <ReferenceMarker x={reference} radius={markerRadius * 0.8} />
           )}
-          <WindField
-            flowDir={flowDir}
-            center={fit.center}
-            windSpeedMs={windSpeedMs ?? 0}
-            marginalMs={marginalMs}
-            recommendedMs={recommendedMs}
-            extent={fieldExtent}
-          />
+          {windOn && (
+            <WindField
+              flowDir={flowDir}
+              center={fit.center}
+              windSpeedMs={windSpeedMs ?? 0}
+              marginalMs={marginalMs}
+              recommendedMs={recommendedMs}
+              extent={fieldExtent}
+            />
+          )}
+          <DimensionLines extent={modelExtent(geometry, meshBbox, uploadId !== null)} maxDim={fit.maxDim} />
           {sim && (
             <ForceVectors
               vehicleType={sim.type}
@@ -281,17 +347,19 @@ export function Scene({
         args={[24, 24]}
         cellSize={0.6}
         cellThickness={0.6}
-        cellColor="#23282f"
+        cellColor={tok("--scene-grid-cell")}
         sectionSize={3}
         sectionThickness={1}
-        sectionColor="#303743"
+        sectionColor={tok("--scene-grid-section")}
         fadeDistance={34}
         fadeStrength={1.2}
         infiniteGrid
       />
       <OrientationAxes size={1.4} position={[-4.4, -3.55, -4.4]} />
 
+      <CameraRig view={view} nonce={viewNonce} />
       <OrbitControls
+        makeDefault
         enablePan
         enableDamping
         dampingFactor={0.08}

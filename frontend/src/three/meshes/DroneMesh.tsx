@@ -5,16 +5,17 @@
 
 import * as THREE from "three";
 
+import { tok } from "../tokens";
 import type { DroneGeometry } from "../../schemas/types";
 
-const BODY = "#4a5568";
-const ARM = "#2d3542";
-const MOTOR = "#38bdf8";
-const PROP = "#7dd3fc";
 
 const IN_TO_MM = 25.4;
 
 export function DroneMesh({ geometry }: { geometry: DroneGeometry }) {
+  const BODY = tok("--mesh-body");
+  const ARM = tok("--mesh-dark");
+  const MOTOR = tok("--mesh-light");
+  const PROP = tok("--muted");
   const {
     arm_length_mm,
     num_rotors,
@@ -42,14 +43,14 @@ export function DroneMesh({ geometry }: { geometry: DroneGeometry }) {
     <group>
       <mesh>
         <boxGeometry args={[body_length_mm, body_width_mm, body_height_mm]} />
-        <meshStandardMaterial color={BODY} metalness={0.6} roughness={0.35} />
+        <meshStandardMaterial color={BODY} metalness={0.15} roughness={0.35} />
       </mesh>
 
       {arms.map(({ i, angle, tipX, tipY }) => (
         <group key={i}>
           <mesh position={[tipX / 2, tipY / 2, 0]} rotation={[0, 0, angle]}>
             <boxGeometry args={[arm_length_mm, armThickness, armThickness]} />
-            <meshStandardMaterial color={ARM} metalness={0.5} roughness={0.5} />
+            <meshStandardMaterial color={ARM} metalness={0.15} roughness={0.5} />
           </mesh>
 
           <mesh position={[tipX, tipY, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -58,7 +59,7 @@ export function DroneMesh({ geometry }: { geometry: DroneGeometry }) {
             />
             <meshStandardMaterial
               color={MOTOR}
-              metalness={0.7}
+              metalness={0.15}
               roughness={0.3}
               emissive={MOTOR}
               emissiveIntensity={0.15}

@@ -5,11 +5,9 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 
+import { tok } from "../tokens";
 import type { RocketGeometry } from "../../schemas/types";
 
-const NOSE = "#5b6b7f";
-const BODY = "#4a5568";
-const FIN = "#38bdf8";
 
 // One trapezoidal fin as a flat quad in the x-r plane (radial along +z).
 function makeFinGeometry(
@@ -46,6 +44,9 @@ function makeFinGeometry(
 }
 
 export function RocketMesh({ geometry }: { geometry: RocketGeometry }) {
+  const NOSE = tok("--mesh-light");
+  const BODY = tok("--mesh-body");
+  const FIN = tok("--mesh-dark");
   const {
     body_diameter_mm,
     body_length_mm,
@@ -78,13 +79,13 @@ export function RocketMesh({ geometry }: { geometry: RocketGeometry }) {
       {/* Nose cone: apex at x=0, base at x=nose_length_mm. */}
       <mesh position={[nose_length_mm / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
         <coneGeometry args={[r0, nose_length_mm, 28]} />
-        <meshStandardMaterial color={NOSE} metalness={0.6} roughness={0.35} />
+        <meshStandardMaterial color={NOSE} metalness={0.15} roughness={0.35} />
       </mesh>
 
       {/* Body tube. */}
       <mesh position={[nose_length_mm + body_length_mm / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[r0, r0, body_length_mm, 28]} />
-        <meshStandardMaterial color={BODY} metalness={0.6} roughness={0.4} />
+        <meshStandardMaterial color={BODY} metalness={0.15} roughness={0.4} />
       </mesh>
 
       {/* Fins arrayed radially around the aft body. */}
@@ -92,7 +93,7 @@ export function RocketMesh({ geometry }: { geometry: RocketGeometry }) {
         <mesh key={i} geometry={finGeom} rotation={[angle, 0, 0]}>
           <meshStandardMaterial
             color={FIN}
-            metalness={0.5}
+            metalness={0.15}
             roughness={0.45}
             emissive={FIN}
             emissiveIntensity={0.05}

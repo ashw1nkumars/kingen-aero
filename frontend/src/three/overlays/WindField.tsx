@@ -3,8 +3,8 @@
 // drifts downwind every frame and recycles points back to the upwind edge for a
 // seamless loop. How hard the wind is (severity = chosen speed / marginal limit)
 // drives the whole look:
-//   calm  -> nearly still, sparse, faint cyan
-//   near marginal -> faster, denser, amber
+//   calm  -> nearly still, sparse, faint teal
+//   near marginal -> faster, denser, gold
 //   unsafe -> fast, dense, strong red
 // Positions are advanced in place inside a preallocated Float32Array; nothing is
 // allocated per frame and no React state is touched while animating.
@@ -17,6 +17,8 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import { tok } from "../tokens";
+
 const COUNT = 380;
 const MIN_VISIBLE = Math.floor(COUNT * 0.28);
 
@@ -25,15 +27,25 @@ const MIN_VISIBLE = Math.floor(COUNT * 0.28);
 const SIZE_BASE = 0.1;
 const SIZE_GAIN = 0.08;
 
-const CALM = new THREE.Color("#38bdf8"); // --accent
-const WARN = new THREE.Color("#fbbf24"); // --warn
-const BAD = new THREE.Color("#f87171"); // --bad
+// Lazily read from the design tokens so the flow field shares the UI palette.
+let palette: { CALM: THREE.Color; WARN: THREE.Color; BAD: THREE.Color } | null = null;
+function getPalette() {
+  if (!palette) {
+    palette = {
+      CALM: new THREE.Color(tok("--accent")),
+      WARN: new THREE.Color(tok("--marginal")),
+      BAD: new THREE.Color(tok("--unstable")),
+    };
+  }
+  return palette;
+}
 
-// Mutates `out` in place. Cyan while calm, warming to full amber by the marginal
+// Mutates `out` in place. Teal while calm, warming to gold by the marginal
 // limit (severity 1), then to red past it. `recRatio` (recommended / marginal)
 // marks where the numeric verdict leaves the stable band, so the colour warms in
 // step with the badge in the wind panel.
 function flowColor(out: THREE.Color, sev: number, recRatio: number): void {
+  const { CALM, WARN, BAD } = getPalette();
   const amberAt = Math.min(Math.max(recRatio, 0.35), 0.95);
   if (sev <= amberAt) {
     const t = amberAt > 0 ? sev / amberAt : 1;
@@ -56,9 +68,9 @@ function makeSprite(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (ctx) {
     const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.35, "rgba(255,255,255,0.85)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
+    g.addColorStop(0, "hsl(0 0% 100% / 1)");
+    g.addColorStop(0.35, "hsl(0 0% 100% / 0.85)");
+    g.addColorStop(1, "hsl(0 0% 100% / 0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
   }
@@ -196,7 +208,7 @@ export function WindField({
         <pointsMaterial
           ref={matRef}
           map={sprite}
-          color={CALM}
+          color={getPalette().CALM}
           transparent
           opacity={0.2}
           size={SIZE_BASE}
