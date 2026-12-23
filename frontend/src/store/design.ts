@@ -53,7 +53,12 @@ interface DesignState {
   // Model upload. `uploading` gates the upload form's spinner/disabled state;
   // `uploadError` surfaces a failed upload without disturbing the open design.
   uploading: boolean;
+  // 0..1 while the file bytes are going up, null when idle. Reaches 1 before
+  // the server has finished decimating the mesh.
+  uploadProgress: number | null;
   uploadError: string | null;
+  // True while an analysis request is in flight (first load or a recompute).
+  analyzing: boolean;
 
   // M3 live wind simulation. Client-side only: the chosen wind speed/direction
   // are compared against the envelope thresholds that arrive with the analysis.
@@ -92,6 +97,7 @@ interface DesignState {
   requestAdvice: () => Promise<void>;
   setSelectedProvider: (name: string | null) => void;
   deleteCurrent: () => Promise<void>;
+  reanalyze: () => void;
 }
 
 const ANALYSIS_DEBOUNCE_MS = 250;
@@ -173,10 +179,10 @@ export const useDesignStore = create<DesignState>((set, get) => {
       // Discard if params/spec moved on while the request was in flight.
       if (generation !== analysisGeneration) return;
       const wind = windPatch(full, get().windSpeedMs);
-      set({ analysis: full, ...wind });
+      set({ analysis: full, analyzing: false, ...wind });
     } catch (err) {
       if (generation !== analysisGeneration) return;
-      set({ status: "error", error: errMsg(err) });
+      set({ status: "error", analyzing: false, error: errMsg(err) });
     }
   }
 
@@ -213,6 +219,7 @@ export const useDesignStore = create<DesignState>((set, get) => {
   function scheduleAnalysis(): void {
     analysisGeneration += 1;
     const generation = analysisGeneration;
+    set({ analyzing: true });
     if (analysisTimer) clearTimeout(analysisTimer);
     analysisTimer = setTimeout(() => {
       void runAnalysis(generation);
@@ -253,6 +260,7 @@ export const useDesignStore = create<DesignState>((set, get) => {
       analysis: null,
       materialName: null,
       status: "loading",
+      analyzing: true,
       error: null,
       // Drop any advice from the previously open design.
       advice: null,
@@ -282,10 +290,10 @@ export const useDesignStore = create<DesignState>((set, get) => {
       );
       if (generation !== analysisGeneration) return;
       const wind = windPatch(full, get().windSpeedMs);
-      set({ analysis: full, status: "ready", ...wind });
+      set({ analysis: full, status: "ready", analyzing: false, ...wind });
     } catch (err) {
       if (generation !== analysisGeneration) return;
-      set({ status: "error", error: errMsg(err) });
+      set({ status: "error", analyzing: false, error: errMsg(err) });
     }
   }
 
@@ -302,7 +310,9 @@ export const useDesignStore = create<DesignState>((set, get) => {
     status: "idle",
     error: null,
     uploading: false,
+    uploadProgress: null,
     uploadError: null,
+    analyzing: false,
     windSpeedMs: 0,
     windDirDeg: 0,
     providers: null,
@@ -314,7 +324,13 @@ export const useDesignStore = create<DesignState>((set, get) => {
     refreshList: async () => {
       try {
         const designs = await api.listDesigns();
-        set({ designs });
+        // A successful call clears a previous "backend unreachable" state.
+        set((s) => ({
+          designs,
+          ...(s.status === "error" && s.currentId === null
+            ? { status: "idle" as const, error: null }
+            : {}),
+        }));
       } catch (err) {
         set({ status: "error", error: errMsg(err) });
       }
@@ -337,19 +353,21 @@ export const useDesignStore = create<DesignState>((set, get) => {
     // any other design (spec + analysis + providers all load). Big multi-part
     // models can take several seconds, so `uploading` gates the form UI.
     uploadDesign: async (files, name, vehicleType, massG) => {
-      set({ uploading: true, uploadError: null });
+      set({ uploading: true, uploadProgress: 0, uploadError: null });
       try {
         const form = new FormData();
         for (const file of files) form.append("files", file);
         form.append("name", name);
         form.append("vehicle_type", vehicleType);
         if (massG !== null) form.append("mass_g", String(massG));
-        const design = await api.uploadDesign(form);
+        const design = await api.uploadDesign(form, (fraction) =>
+          set({ uploadProgress: fraction }),
+        );
         await get().refreshList();
         await loadDesign(design);
-        set({ uploading: false });
+        set({ uploading: false, uploadProgress: null });
       } catch (err) {
-        set({ uploading: false, uploadError: errMsg(err) });
+        set({ uploading: false, uploadProgress: null, uploadError: errMsg(err) });
       }
     },
 
@@ -458,6 +476,12 @@ export const useDesignStore = create<DesignState>((set, get) => {
 
     setSelectedProvider: (name) => set({ selectedProvider: name }),
 
+    // Retry after a failed analysis: clears the error and recomputes.
+    reanalyze: () => {
+      set({ status: "ready", error: null });
+      scheduleAnalysis();
+    },
+
     deleteCurrent: async () => {
       const { currentId } = get();
       if (currentId === null) return;
@@ -472,6 +496,7 @@ export const useDesignStore = create<DesignState>((set, get) => {
           params: null,
           spec: defaultSpec(),
           analysis: null,
+          analyzing: false,
           materialName: null,
           status: "idle",
           windSpeedMs: 0,
@@ -495,4 +520,9 @@ export const useDesignStore = create<DesignState>((set, get) => {
 function defaultName(type: VehicleType): string {
   const label = type.charAt(0).toUpperCase() + type.slice(1);
   return `New ${label}`;
+}
+
+// Dev-only handle so the screenshot runner can pose transient states.
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  (window as unknown as { __kingen?: typeof useDesignStore }).__kingen = useDesignStore;
 }
