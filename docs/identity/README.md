@@ -8,7 +8,7 @@ turned on, the SVG shows the closing frame as a still.
 Scenes:
 1. The KA mark types on.
 2. The mark on paper and on ink.
-3. Instrument bar: four 270-degree arc gauges (mass, cg, margin, max wind). Only mass has a figure (250 g, the gallery MFR race drone); the others show no number.
+3. Instrument bar: four 270-degree arc gauges with the gallery MFR race drone figures: mass 250 g, CG offset 24.7 %, thrust/weight 1.5:1, hover 27 min. User-entered mass, rough estimates.
 4. Wind: streamlines past an airfoil shift cyan, amber, red as a wind indicator rises. No wind numbers.
 5. Rocket blueprint with CG, CP and the stability target of about 1 to 2 calibers (a design target).
 6. The four verbs: design, analyze, simulate, export.
@@ -17,7 +17,7 @@ Scenes:
 9. The stack.
 10. Closing lockup.
 
-Every figure in the reel comes from this repository: `docs/GALLERY.md` (250 g; user-entered mass,
+Every figure in the reel comes from this repository: `docs/GALLERY.md` (250 g, 24.7 %, ~1.5:1, ~27 min; user-entered mass,
 rough aero figures), `README.md` (stability target, wind colors, PLA density, quickstart, stack
 badges), `backend/db/seed_reference.py` (material names), `Makefile` (`make test`),
 `frontend/src/components/InstrumentBar.tsx` (gauge labels), `frontend/src/styles/tokens.css` (colors).
