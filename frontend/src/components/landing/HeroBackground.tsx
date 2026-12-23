@@ -1,6 +1,6 @@
-// Purely decorative hero backdrop: a slow drifting grid, a drifting accent glow
-// and a set of concentric orbital rings. Everything animates with transform and
-// opacity only (GPU-cheap) and is paused under prefers-reduced-motion via CSS.
+// Decorative hero backdrop: a slow drifting teal grid, a faint glow and three
+// orbital rings. Everything animates with transform and opacity only and stops
+// under prefers-reduced-motion.
 
 export function HeroBackground() {
   return (
