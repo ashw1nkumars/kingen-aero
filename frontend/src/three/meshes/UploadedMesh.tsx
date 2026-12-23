@@ -5,7 +5,7 @@
 // drops straight into the scaled + recentred group in Scene.tsx and lines up
 // with the CG marker, wind field and force vectors. We keep the GLB geometry
 // but override its materials with a single dark, slightly metallic surface with
-// a faint cyan accent so imports match the app aesthetic.
+// a faint teal accent so imports match the app aesthetic.
 //
 // The file is NOT draco-compressed, so useGLTF is called with draco disabled.
 // This component suspends while loading; Scene.tsx wraps it in a Suspense
@@ -16,6 +16,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 
 import { api } from "../../api/client";
+import { tok } from "../tokens";
 
 export function UploadedMesh({ id }: { id: number }) {
   const { scene } = useGLTF(api.modelUrl(id), false);
@@ -26,13 +27,13 @@ export function UploadedMesh({ id }: { id: number }) {
     () =>
       // Low metalness on purpose: MeshStandardMaterial with high metalness and
       // no environment map renders near-black. A mostly-diffuse light surface
-      // reads clearly under the scene lights, with a faint cyan self-glow so
+      // reads clearly under the scene lights, with a faint teal self-glow so
       // edge-on faces never go fully dark.
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#c2ccd8"),
+        color: new THREE.Color(tok("--mesh-import")),
         metalness: 0.1,
         roughness: 0.55,
-        emissive: new THREE.Color("#2b5f78"),
+        emissive: new THREE.Color(tok("--mesh-import-glow")),
         emissiveIntensity: 0.18,
         side: THREE.DoubleSide,
       }),

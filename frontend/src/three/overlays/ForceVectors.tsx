@@ -10,13 +10,10 @@ import { useRef } from "react";
 import * as THREE from "three";
 
 import type { VehicleType } from "../../schemas/types";
+import { tok } from "../tokens";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-const MUTED = "#9aa3ad"; // --muted
-const ACCENT = "#38bdf8"; // --accent
-const ACCENT_HI = "#7dd3fc"; // --accent-hi
-const WARN = "#fbbf24"; // --warn
 
 interface Force {
   key: string;
@@ -103,6 +100,10 @@ export function ForceVectors({
   baseLength: number;
 }) {
   if (baseLength <= 0) return null;
+  const MUTED = tok("--muted");
+  const ACCENT = tok("--accent");
+  const ACCENT_HI = tok("--text");
+  const WARN = tok("--text");
 
   const sev = Math.min(severity, 1.3);
   const horizFrom = fromDir.clone().setZ(0).normalize();
