@@ -37,6 +37,11 @@ function ForceArrow({ force, radius }: { force: Force; radius: number }) {
   const { origin, dir, length, color, label, pulse = 0 } = force;
   const shaftRef = useRef<THREE.Group>(null);
   const d = dir.clone().normalize();
+  // Labels sit a fixed distance beyond the arrow tip, along the arrow.
+  const gap = radius * 10;
+  // Same-direction arrows (thrust and drag on a rocket) get their labels
+  // separated vertically so they never stack.
+  const lift = force.key === "drag" ? -radius * 12 : force.key === "weathercock" ? radius * 12 : 0;
   // Slim shaft, small cone head: a thin cylinder capped by a compact cone.
   const shaft = length * 0.82;
   const head = length * 0.18;
@@ -77,7 +82,13 @@ function ForceArrow({ force, radius }: { force: Force; radius: number }) {
           </mesh>
         </group>
       </group>
-      <Html position={tip} center className="force-label" style={{ color }} zIndexRange={[8, 0]}>
+      <Html
+        position={[tip[0] + d.x * gap, tip[1] + d.y * gap, tip[2] + d.z * gap + lift]}
+        center
+        className="force-label"
+        style={{ color }}
+        zIndexRange={[8, 0]}
+      >
         {label}
       </Html>
     </group>

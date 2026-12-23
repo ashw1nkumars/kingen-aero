@@ -2,6 +2,9 @@
 // their positions come straight from the analysis payload (cg_mm / reference_mm).
 
 import { Html, Line } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import * as THREE from "three";
 
 import { tok } from "../tokens";
 
@@ -44,6 +47,24 @@ export function ReferenceMarker({ x, radius }: { x: number; radius: number }) {
   );
 }
 
+// Axis letter that hides itself while the camera projects it over the middle of
+// the screen, where the model sits.
+function AxisLabel({ world, label, color }: { world: THREE.Vector3; label: string; color: string }) {
+  const el = useRef<HTMLDivElement>(null);
+  const v = useRef(new THREE.Vector3());
+  useFrame(({ camera }) => {
+    if (!el.current) return;
+    v.current.copy(world).project(camera);
+    const over = Math.abs(v.current.x) < 0.45 && Math.abs(v.current.y) < 0.4;
+    el.current.style.visibility = over ? "hidden" : "visible";
+  });
+  return (
+    <Html position={world} center className="axis-label" style={{ color }} zIndexRange={[8, 0]}>
+      <div ref={el}>{label}</div>
+    </Html>
+  );
+}
+
 // Forward / right / up cue in world space near the grid corner: three thin
 // lines in token colors with mono labels (X forward, Y right, Z up).
 export function OrientationAxes({
@@ -66,9 +87,7 @@ export function OrientationAxes({
       {axes.map((a) => (
         <group key={a.label}>
           <Line points={[[0, 0, 0], a.end]} color={a.color} lineWidth={1.25} />
-          <Html position={a.end} center className="axis-label" style={{ color: a.color }} zIndexRange={[8, 0]}>
-            {a.label}
-          </Html>
+          <AxisLabel world={new THREE.Vector3(position[0] + a.end[0], position[1] + a.end[1], position[2] + a.end[2])} label={a.label} color={a.color} />
         </group>
       ))}
     </group>
