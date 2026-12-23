@@ -1,0 +1,91 @@
+/* Design tokens. Every color, space, radius and type size used by the UI lives
+ * here; components reference the variables and never carry raw values. */
+
+:root {
+  /* surfaces */
+  --bg: #090c0e;
+  --surface: #0f1316;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+  --grid-line: rgba(94, 234, 212, 0.1);
+  --grid-section: rgba(94, 234, 212, 0.2);
+  --track: rgba(255, 255, 255, 0.1);
+  --track-band: rgba(255, 255, 255, 0.24);
+  --veil: rgba(9, 12, 14, 0.82);
+  --row-hover: rgba(255, 255, 255, 0.03);
+
+  /* text */
+  --text: #e4ecec;
+  --muted: #86929a;
+  --faint: #56616a;
+  --on-accent: #04100e;
+  --on-accent-line: rgba(4, 16, 14, 0.35);
+
+  /* accent (one) and status */
+  --accent: #5eead4;
+  --accent-tint: rgba(94, 234, 212, 0.06);
+  --accent-tint-strong: rgba(94, 234, 212, 0.12);
+  --accent-line: rgba(94, 234, 212, 0.4);
+  --stable: var(--accent);
+  --marginal: #e5c558;
+  --marginal-tint: rgba(229, 197, 88, 0.07);
+  --unstable: #ff6b6b;
+  --unstable-tint: rgba(255, 107, 107, 0.07);
+
+  /* 3D materials (kept dim so the teal overlays read first) */
+  --mesh-body: #5a6a73;
+  --mesh-dark: #43515a;
+  --mesh-light: #7d8f98;
+  --mesh-import: #7f9298;
+  --mesh-import-glow: #1d4a47;
+  --scene-hemi-sky: #cfe6e4;
+  --scene-hemi-ground: #161c20;
+  --scene-fill: #b8d8d4;
+  --scene-grid-cell: #102a28;
+  --scene-grid-section: #17403c;
+
+  /* type */
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-40: 40px;
+  --fs-56: 56px;
+  --track-caps: 0.08em;
+
+  /* spacing, 4 px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-24: 96px;
+
+  /* radii */
+  --r-1: 2px;
+  --r-2: 4px;
+  --r-pill: 999px;
+
+  /* layout */
+  --rail-left: 260px;
+  --rail-right: 320px;
+  --bar-h: 64px;
+  --module-h: 32px;
+  --touch: 44px;
+  --maxw: 1160px;
+
+  /* motion */
+  --dur-fast: 150ms;
+  --dur-panel: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
