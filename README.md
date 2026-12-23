@@ -22,6 +22,14 @@ aerodynamics, weight and balance **before** you burn filament._
 
 <img src="docs/demo.gif" alt="Kingen Aero: design a part in 3D, see live weight/balance, aerodynamics and wind limits, then export a print-ready file" width="860" />
 
+<br/>
+
+<img src="docs/img/editor-plane-desktop.png" alt="The Kingen Aero editor: instrument bar with mass, CG, margin and wind gauges, the 3D viewport with dimension lines, and the analysis rail" width="860" />
+
+<img src="docs/img/landing-desktop.png" alt="The Kingen Aero landing page" width="860" />
+
+<sub>The demo GIF above was recorded before the interface redesign. The two screenshots show the current look.</sub>
+
 </div>
 
 > **Status:** the core v1 loop (design → analyze → simulate → export) is complete,
