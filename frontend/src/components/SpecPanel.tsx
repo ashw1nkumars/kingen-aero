@@ -1,9 +1,10 @@
-// Build-inputs editor. A compact panel of the physical build parameters that
-// feed the aerodynamics and recommendation analysis: intended use case, battery,
-// motor, and payload. Every edit routes through setSpecField, which drives the
-// debounced analysis + specification autosave.
+// Build-inputs editor: the physical build parameters that feed the aerodynamics
+// and recommendation analysis (use case, battery, motor, payload). Every edit
+// routes through setSpecField, which drives the debounced analysis and the
+// specification autosave.
 
 import { useDesignStore } from "../store/design";
+import { NumberRow } from "./Controls";
 import { Module } from "./Module";
 
 // Values chosen so the substrings match the backend use-case keyword buckets.
@@ -14,96 +15,25 @@ const USE_CASES: { value: string; label: string }[] = [
   { value: "budget / prototype", label: "Budget / prototype" },
 ];
 
-interface NumSpec {
-  path: string;
-  label: string;
-  value: number | null;
-  min?: number;
-  step?: number;
-  // When true an empty input clears the field to null (optional motor values).
-  optional?: boolean;
-}
-
-function NumField({
-  spec,
-  onNumber,
-  onClear,
-}: {
-  spec: NumSpec;
-  onNumber: (path: string, value: number) => void;
-  onClear: (path: string) => void;
-}) {
-  const handle = (raw: string) => {
-    if (raw.trim() === "") {
-      if (spec.optional) onClear(spec.path);
-      return;
-    }
-    const n = Number(raw);
-    if (Number.isFinite(n)) onNumber(spec.path, n);
-  };
-  return (
-    <label className="mini">
-      <span>{spec.label}</span>
-      <input
-        type="number"
-        min={spec.min}
-        step={spec.step ?? 1}
-        value={spec.value === null ? "" : spec.value}
-        placeholder={spec.optional ? "auto" : undefined}
-        onChange={(e) => handle(e.target.value)}
-      />
-    </label>
-  );
-}
-
 export function SpecPanel() {
   const params = useDesignStore((s) => s.params);
   const spec = useDesignStore((s) => s.spec);
   const setSpecField = useDesignStore((s) => s.setSpecField);
 
-  // Only meaningful once a design is open (params drive the rest of the editor).
   if (!params) return null;
 
-  const setNumber = (path: string, value: number) => setSpecField(path, value);
-  const clear = (path: string) => setSpecField(path, null);
-
-  const battery: NumSpec[] = [
-    { path: "battery.mass_g", label: "mass g", value: spec.battery.mass_g, min: 0 },
-    {
-      path: "battery.capacity_mah",
-      label: "cap mAh",
-      value: spec.battery.capacity_mah,
-      min: 0,
-      step: 50,
-    },
-    { path: "battery.cells", label: "cells S", value: spec.battery.cells, min: 1 },
-    {
-      path: "battery.voltage_v",
-      label: "voltage V",
-      value: spec.battery.voltage_v,
-      min: 0,
-      step: 0.1,
-    },
-  ];
-
-  const motor: NumSpec[] = [
-    {
-      path: "motor.max_thrust_g",
-      label: "thrust g",
-      value: spec.motor.max_thrust_g,
-      min: 0,
-      step: 10,
-      optional: true,
-    },
-    { path: "motor.count", label: "count", value: spec.motor.count, min: 1 },
-  ];
+  const num = (path: string) => (v: number) => setSpecField(path, v);
+  const clear = (path: string) => () => setSpecField(path, null);
 
   return (
     <Module id="spec" title="Build inputs" group="left" defaultOpen>
-      <label className="field">
-        <span className="field-label">Use case</span>
+      <div className="nrow">
+        <label className="srow-label" htmlFor="use-case">
+          Use case
+        </label>
         <select
-          className="select-input"
+          id="use-case"
+          className="select compact"
           value={spec.use_case}
           onChange={(e) => setSpecField("use_case", e.target.value)}
         >
@@ -113,36 +43,29 @@ export function SpecPanel() {
             </option>
           ))}
         </select>
-      </label>
-
-      <div className="spec-group">
-        <span className="mini-label">Battery</span>
-        <div className="spec-grid">
-          {battery.map((s) => (
-            <NumField key={s.path} spec={s} onNumber={setNumber} onClear={clear} />
-          ))}
-        </div>
       </div>
 
-      <div className="spec-group">
-        <span className="mini-label">Motor</span>
-        <div className="spec-grid">
-          {motor.map((s) => (
-            <NumField key={s.path} spec={s} onNumber={setNumber} onClear={clear} />
-          ))}
-        </div>
-      </div>
+      <p className="group-label">Battery</p>
+      <NumberRow label="Mass" unit="g" min={0} value={spec.battery.mass_g} onChange={num("battery.mass_g")} />
+      <NumberRow label="Capacity" unit="mAh" min={0} step={50} value={spec.battery.capacity_mah} onChange={num("battery.capacity_mah")} />
+      <NumberRow label="Cells" unit="S" min={1} value={spec.battery.cells} onChange={num("battery.cells")} />
+      <NumberRow label="Voltage" unit="V" min={0} step={0.1} value={spec.battery.voltage_v} onChange={num("battery.voltage_v")} />
 
-      <div className="spec-group">
-        <span className="mini-label">Payload</span>
-        <div className="spec-grid">
-          <NumField
-            spec={{ path: "payload_g", label: "mass g", value: spec.payload_g, min: 0 }}
-            onNumber={setNumber}
-            onClear={clear}
-          />
-        </div>
-      </div>
+      <p className="group-label">Motor</p>
+      <NumberRow
+        label="Max thrust"
+        unit="g"
+        min={0}
+        step={10}
+        placeholder="auto"
+        value={spec.motor.max_thrust_g}
+        onChange={num("motor.max_thrust_g")}
+        onClear={clear("motor.max_thrust_g")}
+      />
+      <NumberRow label="Count" min={1} value={spec.motor.count} onChange={num("motor.count")} />
+
+      <p className="group-label">Payload</p>
+      <NumberRow label="Mass" unit="g" min={0} value={spec.payload_g} onChange={num("payload_g")} />
     </Module>
   );
 }

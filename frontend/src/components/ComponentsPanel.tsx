@@ -1,6 +1,6 @@
-// Component mass + position editor. Each row shows a component's mass and its
-// x/y/z placement (mm, design frame), plus the mass fraction from the latest
-// weight/balance result and a small bar visualising it.
+// Component mass and position editor. Each entry shows a component's share of
+// the total mass from the latest weight/balance result, with a hairline bar,
+// and a four-field row for mass and the x/y/z placement (mm, design frame).
 
 import { useDesignStore } from "../store/design";
 import { Module } from "./Module";
@@ -19,72 +19,64 @@ export function ComponentsPanel() {
 
   if (!components) return null;
 
-  const fractionById = new Map(
-    (weightBalance?.components ?? []).map((c) => [c.id, c.fraction]),
-  );
+  const fractionById = new Map((weightBalance?.components ?? []).map((c) => [c.id, c.fraction]));
 
   const num = (raw: string): number | null => {
     const n = Number(raw);
-    return Number.isFinite(n) ? n : null;
+    return raw.trim() !== "" && Number.isFinite(n) ? n : null;
   };
 
   return (
-    <Module
-      id="components"
-      title="Components"
-      group="left"
-      defaultOpen
-      summary={<span className="panel-tag">{components.length}</span>}
-    >
-      <div className="components">
-        {components.map((c) => {
-          const frac = fractionById.get(c.id);
-          return (
-            <div className="component" key={c.id}>
-              <div className="component-head">
-                <span className="component-label">{c.label}</span>
-                {frac !== undefined && (
-                  <span className="component-frac">{(frac * 100).toFixed(0)}%</span>
-                )}
+    <Module id="components" title="Components" group="left" defaultOpen summary={String(components.length)}>
+      {components.map((c) => {
+        const frac = fractionById.get(c.id);
+        return (
+          <div className="component" key={c.id}>
+            <div className="component-head">
+              <span className="component-label">{c.label}</span>
+              {frac !== undefined && <span className="component-frac">{(frac * 100).toFixed(0)}%</span>}
+            </div>
+            {frac !== undefined && (
+              <div className="frac-bar" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, frac * 100)}%` }} />
               </div>
-              <div className="component-grid">
-                <label className="mini">
-                  <span>mass g</span>
+            )}
+            <div className="component-grid">
+              <label className="mini">
+                <span>g</span>
+                <input
+                  type="number"
+                  className="mono-input"
+                  min={0}
+                  step={1}
+                  aria-label={`${c.label} mass in grams`}
+                  value={c.mass_g}
+                  onChange={(e) => {
+                    const v = num(e.target.value);
+                    if (v !== null) setComponentMass(c.id, v);
+                  }}
+                />
+              </label>
+              {AXES.map(({ axis, label }) => (
+                <label className="mini" key={label}>
+                  <span>{label}</span>
                   <input
                     type="number"
-                    min={0}
+                    className="mono-input"
                     step={1}
-                    value={c.mass_g}
+                    aria-label={`${c.label} ${label} position in millimetres`}
+                    value={c.position_mm[axis]}
                     onChange={(e) => {
                       const v = num(e.target.value);
-                      if (v !== null) setComponentMass(c.id, v);
+                      if (v !== null) setComponentPosition(c.id, axis, v);
                     }}
                   />
                 </label>
-                {AXES.map(({ axis, label }) => (
-                  <label className="mini" key={label}>
-                    <span>{label}</span>
-                    <input
-                      type="number"
-                      step={1}
-                      value={c.position_mm[axis]}
-                      onChange={(e) => {
-                        const v = num(e.target.value);
-                        if (v !== null) setComponentPosition(c.id, axis, v);
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-              {frac !== undefined && (
-                <div className="frac-bar">
-                  <span style={{ width: `${Math.min(100, frac * 100)}%` }} />
-                </div>
-              )}
+              ))}
             </div>
-          );
-        })}
-      </div>
+          </div>
+        );
+      })}
     </Module>
   );
 }
