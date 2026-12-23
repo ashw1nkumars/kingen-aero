@@ -20,15 +20,9 @@ aerodynamics, weight and balance **before** you burn filament._
 
 <br/>
 
-<img src="docs/demo.gif" alt="Kingen Aero: design a part in 3D, see live weight/balance, aerodynamics and wind limits, then export a print-ready file" width="860" />
-
-<br/>
-
 <img src="docs/img/editor-plane-desktop.png" alt="The Kingen Aero editor: instrument bar with mass, CG, margin and wind gauges, the 3D viewport with dimension lines, and the analysis rail" width="860" />
 
 <img src="docs/img/landing-desktop.png" alt="The Kingen Aero landing page" width="860" />
-
-<sub>The demo GIF above was recorded before the interface redesign. The two screenshots show the current look.</sub>
 
 </div>
 
@@ -41,6 +35,14 @@ Kingen Aero **never talks to a printer and never slices.** It produces a
 **print-ready file** (STL / 3MF) you download and hand to your own slicer or a
 print service, plus **advisory** slicer-setting recommendations and a cost
 estimate - so you validate a design before committing filament to it.
+
+<div align="center">
+
+<img src="docs/demo.gif" alt="Kingen Aero demo: design a part in 3D, see live weight/balance, aerodynamics and wind limits, then export a print-ready file" width="860" />
+
+<sub>Recorded with the previous interface; it shows real imported models.</sub>
+
+</div>
 
 ## Table of contents
 
