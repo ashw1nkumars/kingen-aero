@@ -1441,7 +1441,8 @@ code {
     right: 0;
     justify-content: center;
   }
-  .hud-bl {
+  .hud-bl,
+  .force-label {
     display: none;
   }
   .rail-left {

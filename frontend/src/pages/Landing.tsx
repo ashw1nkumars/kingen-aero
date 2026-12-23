@@ -82,13 +82,14 @@ export function Landing() {
         <section className="l-section" id="demo">
           <div className="l-wrap">
             <Reveal className="l-frame">
-              <video className="l-video" controls preload="none" poster="/demo-poster.jpg">
-                <source src="/demo.mp4" type="video/mp4" />
-              </video>
-              <p className="l-caption">
-                <span>fig. 01</span>
-                one pass end to end: sketch the airframe, read the analysis, sweep the wind envelope, export to STL
-              </p>
+              <img
+                className="l-shot"
+                src="/editor-preview.webp"
+                width={1440}
+                height={900}
+                alt="The Kingen Aero editor: instrument bar, 3D viewport with dimension lines, and the analysis rail"
+              />
+              <p className="l-caption">the editor</p>
             </Reveal>
           </div>
         </section>
