@@ -1,17 +1,19 @@
-// Upload-your-own-model control, shown in the left rail beneath the "New
-// design" picker. Lets the user pick one or more mesh files (or a zip), name
-// the design, choose a vehicle type and an optional mass, then upload and
-// simulate. On success the store opens the returned design as the current one.
+// Upload-your-own-model module: pick one or more mesh files (or a zip), name the
+// design, choose a vehicle type and an optional mass, then upload and simulate.
+// Shows a real progress bar while bytes go up, then a "processing" state while
+// the server decimates the mesh, and surfaces failures next to the file field.
 
 import { useRef, useState } from "react";
 
 import type { VehicleType } from "../schemas/types";
 import { useDesignStore } from "../store/design";
+import { NumberRow } from "./Controls";
+import { Module } from "./Module";
+import { StatusIcon } from "./StatusIcon";
 
 const VEHICLES: VehicleType[] = ["drone", "plane", "rocket"];
 const ACCEPT = ".stl,.obj,.ply,.3mf,.zip";
 
-// Strip the extension so the first filename seeds a sensible default name.
 function baseName(filename: string): string {
   const dot = filename.lastIndexOf(".");
   return dot > 0 ? filename.slice(0, dot) : filename;
@@ -19,14 +21,14 @@ function baseName(filename: string): string {
 
 export function UploadPanel() {
   const uploading = useDesignStore((s) => s.uploading);
+  const progress = useDesignStore((s) => s.uploadProgress);
   const uploadError = useDesignStore((s) => s.uploadError);
   const uploadDesign = useDesignStore((s) => s.uploadDesign);
 
   const [files, setFiles] = useState<File[]>([]);
   const [name, setName] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("drone");
-  const [mass, setMass] = useState("");
-  // Once the user edits the name we stop overwriting it from the filename.
+  const [mass, setMass] = useState<number | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -40,97 +42,107 @@ export function UploadPanel() {
 
   const submit = async () => {
     if (!canSubmit) return;
-    const parsed = mass.trim() === "" ? null : Number(mass);
-    const massG = parsed !== null && Number.isFinite(parsed) ? parsed : null;
-    await uploadDesign(files, name.trim(), vehicleType, massG);
+    await uploadDesign(files, name.trim(), vehicleType, mass);
     // Clear the picker only on success so a failure keeps the selection.
     if (useDesignStore.getState().uploadError === null) {
       setFiles([]);
       setName("");
-      setMass("");
+      setMass(null);
       setNameTouched(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   };
 
-  return (
-    <div className="upload-panel">
-      <span className="mini-label">Upload model</span>
+  const pct = Math.round((progress ?? 0) * 100);
+  const processing = uploading && pct >= 100;
 
-      <input
-        ref={inputRef}
-        type="file"
-        className="file-input"
-        accept={ACCEPT}
-        multiple
-        onChange={(e) => onPick(e.target.files)}
-      />
-      {files.length > 0 && (
-        <span className="upload-files">
-          {files.map((f) => f.name).join(", ")}
+  return (
+    <Module id="upload" title="Upload model" group="left" defaultOpen={false} summary={uploading ? `${pct}%` : ".stl .obj .3mf"}>
+      <div className="nrow">
+        <span className="srow-label" id="upload-files-label">
+          Files
         </span>
+        <label className={`file-pick${uploadError ? " has-error" : ""}`}>
+          <input
+            ref={inputRef}
+            type="file"
+            className="visually-hidden"
+            accept={ACCEPT}
+            multiple
+            disabled={uploading}
+            aria-labelledby="upload-files-label"
+            onChange={(e) => onPick(e.target.files)}
+          />
+          <span className="file-pick-text">
+            {files.length > 0 ? files.map((f) => f.name).join(", ") : "Choose files"}
+          </span>
+        </label>
+      </div>
+
+      {uploadError && (
+        <p className="field-error" role="alert">
+          <StatusIcon tone="unstable" />
+          <span>Import failed: {uploadError}</span>
+        </p>
       )}
 
-      <label className="field">
-        <span className="field-label">Name</span>
+      <div className="nrow">
+        <label className="srow-label" htmlFor="upload-name">
+          Name
+        </label>
         <input
-          className="text-input"
+          id="upload-name"
+          className="text-field"
           value={name}
           placeholder="Model name"
+          disabled={uploading}
           onChange={(e) => {
             setName(e.target.value);
             setNameTouched(true);
           }}
         />
-      </label>
-
-      <div className="vehicle-picker">
-        {VEHICLES.map((v) => (
-          <button
-            key={v}
-            type="button"
-            className={`chip${v === vehicleType ? " active" : ""}`}
-            onClick={() => setVehicleType(v)}
-          >
-            {v}
-          </button>
-        ))}
       </div>
 
-      <label className="field">
-        <span className="field-label">
-          Mass<span className="field-unit">g</span>
-        </span>
-        <div className="field-row">
-          <input
-            type="number"
-            className="num"
-            min={0}
-            step={1}
-            value={mass}
-            placeholder="optional"
-            onChange={(e) => setMass(e.target.value)}
-          />
+      <div className="nrow">
+        <span className="srow-label">Type</span>
+        <div className="seg" role="radiogroup" aria-label="Vehicle type">
+          {VEHICLES.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={v === vehicleType}
+              disabled={uploading}
+              className={`seg-btn${v === vehicleType ? " active" : ""}`}
+              onClick={() => setVehicleType(v)}
+            >
+              {v}
+            </button>
+          ))}
         </div>
-      </label>
+      </div>
 
-      <button
-        type="button"
-        className="btn upload-btn"
-        disabled={!canSubmit}
-        onClick={() => void submit()}
-      >
-        {uploading ? (
-          <>
-            <span className="advisor-spinner" />
-            Uploading...
-          </>
-        ) : (
-          "Upload and simulate"
-        )}
+      <NumberRow label="Mass" unit="g" min={0} placeholder="optional" value={mass} onChange={setMass} onClear={() => setMass(null)} />
+
+      {uploading && (
+        <div className="progress-wrap">
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Upload progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+          >
+            <span style={{ transform: `scaleX(${pct / 100})` }} />
+          </div>
+          <span className="progress-text">{processing ? "processing mesh" : `uploading ${pct}%`}</span>
+        </div>
+      )}
+
+      <button type="button" className="btn primary block" disabled={!canSubmit} onClick={() => void submit()}>
+        {uploading ? "Uploading" : uploadError ? "Retry upload" : "Upload and simulate"}
       </button>
-
-      {uploadError && <p className="advisor-error">{uploadError}</p>}
-    </div>
+    </Module>
   );
 }

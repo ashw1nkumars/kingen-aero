@@ -86,14 +86,34 @@ export const api = {
   // params.source === "upload". `form` must already carry the `files`, `name`,
   // `vehicle_type` and optional `mass_g` fields. We deliberately do NOT set a
   // Content-Type header so the browser writes the multipart boundary itself.
-  uploadDesign: async (form: FormData): Promise<Design> => {
-    const res = await fetch(`${BASE}/designs/upload`, {
-      method: "POST",
-      body: form,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as Design;
-  },
+  uploadDesign: (
+    form: FormData,
+    onProgress?: (fraction: number) => void,
+  ): Promise<Design> =>
+    new Promise((resolve, reject) => {
+      // XMLHttpRequest, not fetch: fetch cannot report upload progress.
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${BASE}/designs/upload`);
+      xhr.responseType = "json";
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+      };
+      xhr.onerror = () => reject(new Error("could not reach the API"));
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(1);
+          resolve(xhr.response as Design);
+          return;
+        }
+        const detail = (xhr.response as { detail?: unknown } | null)?.detail;
+        reject(
+          new Error(
+            typeof detail === "string" ? detail : `upload failed (HTTP ${xhr.status})`,
+          ),
+        );
+      };
+      xhr.send(form);
+    }),
 
   // Binary glTF of the merged, decimated upload, centred at the origin in mm.
   modelUrl: (id: number): string => `${BASE}/designs/${id}/model.glb`,
