@@ -1,9 +1,10 @@
-// Geometry editor: a labelled slider + number input per field of the current
-// geometry. Field sets switch on the geometry kind. Every edit routes through
-// setGeometryField, which drives the debounced analysis + autosave.
+// Geometry editor: a slider row per field of the current geometry. Field sets
+// switch on the geometry kind. Every edit routes through setGeometryField,
+// which drives the debounced analysis and autosave.
 
 import type { VehicleType } from "../schemas/types";
 import { useDesignStore } from "../store/design";
+import { SliderRow } from "./Controls";
 import { Module } from "./Module";
 
 interface FieldSpec {
@@ -46,46 +47,6 @@ const FIELD_SPECS: Record<VehicleType, FieldSpec[]> = {
   ],
 };
 
-function SliderField({
-  spec,
-  value,
-  onChange,
-}: {
-  spec: FieldSpec;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const handle = (raw: string) => {
-    const n = Number(raw);
-    if (Number.isFinite(n)) onChange(n);
-  };
-  return (
-    <label className="field">
-      <span className="field-label">
-        {spec.label}
-        {spec.unit && <span className="field-unit">{spec.unit}</span>}
-      </span>
-      <div className="field-row">
-        <input
-          type="range"
-          min={spec.min}
-          max={spec.max}
-          step={spec.step}
-          value={value}
-          onChange={(e) => handle(e.target.value)}
-        />
-        <input
-          type="number"
-          className="num"
-          step={spec.step}
-          value={value}
-          onChange={(e) => handle(e.target.value)}
-        />
-      </div>
-    </label>
-  );
-}
-
 export function GeometryPanel() {
   const geometry = useDesignStore((s) => s.params?.geometry ?? null);
   const setGeometryField = useDesignStore((s) => s.setGeometryField);
@@ -96,23 +57,19 @@ export function GeometryPanel() {
   const values = geometry as unknown as Record<string, number>;
 
   return (
-    <Module
-      id="geometry"
-      title="Geometry"
-      group="left"
-      defaultOpen
-      summary={<span className="panel-tag">{geometry.kind}</span>}
-    >
-      <div className="fields">
-        {specs.map((spec) => (
-          <SliderField
-            key={spec.key}
-            spec={spec}
-            value={values[spec.key]}
-            onChange={(v) => setGeometryField(spec.key, v)}
-          />
-        ))}
-      </div>
+    <Module id="geometry" title="Geometry" group="left" defaultOpen summary={geometry.kind}>
+      {specs.map((spec) => (
+        <SliderRow
+          key={spec.key}
+          label={spec.label}
+          unit={spec.unit}
+          min={spec.min}
+          max={spec.max}
+          step={spec.step}
+          value={values[spec.key]}
+          onChange={(v) => setGeometryField(spec.key, v)}
+        />
+      ))}
     </Module>
   );
 }

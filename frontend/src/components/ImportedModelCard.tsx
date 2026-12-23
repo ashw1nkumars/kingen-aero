@@ -1,22 +1,30 @@
-// Shown in the left rail in place of the Geometry sliders when the open design
-// is an upload (params.source === "upload"). Surfaces the mesh facts returned
-// with the upload plus a note that the analysis is approximated from the mesh
-// bounding box. The Build inputs, Components and Analysis panels are unaffected.
+// Left-rail module shown in place of the Geometry sliders when the open design
+// is an upload (params.source === "upload"): the mesh facts returned with the
+// upload, plus a note that the analysis is estimated from the bounding box.
 
 import { useDesignStore } from "../store/design";
 import { Module } from "./Module";
 
 // The bounding box is either [minx, miny, minz, maxx, maxy, maxz] or extents
 // [sx, sy, sz]; render the three side lengths in millimetres either way.
-function bboxDims(bbox: number[]): string {
-  let dims: number[];
-  if (bbox.length >= 6) {
-    dims = [bbox[3] - bbox[0], bbox[4] - bbox[1], bbox[5] - bbox[2]];
-  } else {
-    dims = bbox.slice(0, 3);
-  }
+export function bboxDims(bbox: number[]): string {
+  const dims =
+    bbox.length >= 6
+      ? [bbox[3] - bbox[0], bbox[4] - bbox[1], bbox[5] - bbox[2]]
+      : bbox.slice(0, 3);
   if (dims.length === 0) return "n/a";
   return `${dims.map((d) => Math.round(Math.abs(d))).join(" x ")} mm`;
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="kv">
+      <span className="kv-k">{k}</span>
+      <span className="kv-v" title={v}>
+        {v}
+      </span>
+    </div>
+  );
 }
 
 export function ImportedModelCard() {
@@ -24,45 +32,14 @@ export function ImportedModelCard() {
   if (!mesh) return null;
 
   return (
-    <Module
-      id="imported"
-      title="Imported model"
-      group="left"
-      defaultOpen
-      summary={<span className="panel-tag">upload</span>}
-    >
-      <div className="kv-card">
-        <div className="kv-row">
-          <span className="kv-label">File</span>
-          <span className="kv-value">{mesh.filename}</span>
-        </div>
-        <div className="kv-row">
-          <span className="kv-label">Faces</span>
-          <span className="kv-value">{mesh.faces.toLocaleString()}</span>
-        </div>
-        <div className="kv-row">
-          <span className="kv-label">Bounding box</span>
-          <span className="kv-value">{bboxDims(mesh.bbox_mm)}</span>
-        </div>
-        <div className="kv-row">
-          <span className="kv-label">Surface area</span>
-          <span className="kv-value">{mesh.surface_area_cm2.toFixed(1)} cm2</span>
-        </div>
-        {mesh.volume_cm3 !== null && (
-          <div className="kv-row">
-            <span className="kv-label">Volume</span>
-            <span className="kv-value">{mesh.volume_cm3.toFixed(1)} cm3</span>
-          </div>
-        )}
-        <div className="kv-row">
-          <span className="kv-label">Watertight</span>
-          <span className="kv-value">{mesh.watertight ? "yes" : "no"}</span>
-        </div>
-      </div>
-
-      <p className="imported-note">
-        Analysis is estimated from your mesh bounding box (approximate).
-      </p>
+    <Module id="imported" title="Imported model" group="left" defaultOpen summary="upload">
+      <Row k="File" v={mesh.filename} />
+      <Row k="Faces" v={mesh.faces.toLocaleString("en-US")} />
+      <Row k="Bounding box" v={bboxDims(mesh.bbox_mm)} />
+      <Row k="Surface area" v={`${mesh.surface_area_cm2.toFixed(1)} cm2`} />
+      {mesh.volume_cm3 !== null && <Row k="Volume" v={`${mesh.volume_cm3.toFixed(1)} cm3`} />}
+      <Row k="Watertight" v={mesh.watertight ? "yes" : "no"} />
+      <p className="note">Analysis is estimated from your mesh bounding box (approximate).</p>
     </Module>
   );
 }
