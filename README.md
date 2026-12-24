@@ -8,9 +8,9 @@ _A self-hostable web app for designing, simulating and exporting print-ready
 parts for drones, model rockets and RC planes - with real-time feedback on
 aerodynamics, weight and balance **before** you burn filament._
 
-<p align="center"><img src="docs/identity/reel.svg" alt="kingen-aero identity reel" width="100%"></p>
+<p align="center"><img src="docs/identity/v2/reel.svg" alt="kingen-aero identity reel" width="100%"></p>
 
-<sub>Identity reel, also as [MP4](docs/identity/reel.mp4).</sub>
+<sub>Identity reel, also as [MP4](docs/identity/v2/reel.mp4). The first cut is kept in [docs/identity](docs/identity).</sub>
 
 ![CI](https://github.com/ashw1nkumars/kingen-aero/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
